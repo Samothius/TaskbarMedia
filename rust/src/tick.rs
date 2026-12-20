@@ -1,0 +1,270 @@
+//! Periodic work: docking/fullscreen, media poll, audio poll, tray.
+
+use crate::state::{App, PILL_H};
+use crate::win::*;
+use crate::app;
+use windows::Win32::Foundation::*;
+use windows::Win32::UI::Shell::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+
+impl App {
+    pub fn tick_geometry(&mut self) {
+        let fs = fullscreen_active(self.hwnd);
+        if fs != self.fullscreen {
+            self.fullscreen = fs;
+            if fs {
+                self.hide_popups();
+            }
+            self.sync_visibility();
+        }
+        if !self.dragging {
+            // The pill may have been dragged to a monitor with another scaling factor.
+            let want = dpi_scale_for_taskbar(self.pick_bar(None).as_ref());
+            if (want - self.dpi_scale).abs() > 0.01 {
+                self.dpi_scale = want;
+                crate::render::set_scale(want);
+                self.hide_popups();
+                self.redraw();
+            }
+        }
+        if self.fullscreen || self.dragging {
+            return;
+        }
+        self.sync_visibility();
+    }
+
+    /// Shows/hides the pill based on fullscreen, auto-hide taskbar, idle and the menu toggle.
+    pub fn sync_visibility(&mut self) {
+        let mut want = !self.fullscreen && !self.suppressed && !self.idle_hidden;
+        if want {
+            let collapsed = auto_hide() && {
+                match self.pick_bar(None) {
+                    Some(b) => {
+                        let w = b.bar.right - b.bar.left;
+                        let h = b.bar.bottom - b.bar.top;
+                        (h < 12 && w > 12) || (w < 12 && h > 12)
+                    }
+                    None => false,
+                }
+            };
+            if collapsed {
+                want = false;
+            }
+        }
+        if want && !self.visible {
+            self.visible = true;
+            let _ = unsafe { ShowWindow(self.hwnd, SW_SHOWNOACTIVATE) };
+            self.redraw();
+            return;
+        }
+        if !want && self.visible {
+            self.visible = false;
+            let _ = unsafe { ShowWindow(self.hwnd, SW_HIDE) };
+            return;
+        }
+        if want && self.visible {
+            // keep docked if the taskbar/tray edge moved
+            let (x, y) = self.dock_position();
+            if (x, y) != self.pos {
+                self.pos = (x, y);
+                present(self.hwnd, &self.canvas, x, y);
+            }
+            // z-order guard: re-raise only when something covers the pill
+            let cx = self.pos.0 + self.canvas.w / 2;
+            let cy = self.pos.1 + self.canvas.h / 2;
+            let under = unsafe { GetAncestor(WindowFromPoint(POINT { x: cx, y: cy }), GA_ROOT) };
+            if under != self.hwnd {
+                let mut a = 0u32;
+                let mut b = 0u32;
+                unsafe {
+                    GetWindowThreadProcessId(under, Some(&mut a));
+                    GetWindowThreadProcessId(self.hwnd, Some(&mut b));
+                }
+                if a != b {
+                    keep_topmost(self.hwnd);
+                }
+            }
+        }
+    }
+
+    pub fn tick_media(&mut self) {
+        self.tick = self.tick.wrapping_add(1);
+        let changed = self.media.refresh();
+        self.audio.set_target(&if self.media.has_session { self.media.app_name() } else { String::new() });
+        let idle = self.settings.hide_when_idle && !self.media.has_session;
+        let idle_changed = idle != self.idle_hidden;
+        self.idle_hidden = idle;
+        if idle_changed {
+            self.sync_visibility();
+        }
+        let flash_expired = self.vol_flash_until != 0 && crate::now_ms() >= self.vol_flash_until;
+        if flash_expired {
+            self.vol_flash_until = 0;
+        }
+        if (changed || flash_expired) && self.visible {
+            self.redraw();
+        }
+        if self.flyout_visible {
+            self.audio.refresh();
+            if self.mix_drag.is_none() {
+                self.mixer.reload(&self.mixer.selected_id());
+                self.redraw_mixer(false);
+            }
+        }
+        self.refresh_tray_tip();
+    }
+
+    // ---- tray ---------------------------------------------------------------
+
+    pub fn tray_add(&mut self) {
+        let mut nid = NOTIFYICONDATAW {
+            cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+            hWnd: self.hwnd,
+            uID: 1,
+            uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP,
+            uCallbackMessage: crate::WM_APP_TRAY,
+            hIcon: self.tray_icon,
+            ..Default::default()
+        };
+        let tip: Vec<u16> = "Taskbar Media".encode_utf16().collect();
+        for (i, ch) in tip.iter().take(127).enumerate() {
+            nid.szTip[i] = *ch;
+        }
+        unsafe {
+            let _ = Shell_NotifyIconW(NIM_ADD, &nid);
+        }
+        self.tray_added = true;
+    }
+
+    pub fn refresh_tray_tip(&mut self) {
+        if !self.tray_added {
+            return;
+        }
+        let mut text = if self.media.title.trim().is_empty() {
+            "Taskbar Media".to_string()
+        } else if self.media.artist.trim().is_empty() {
+            self.media.title.clone()
+        } else {
+            format!("{} — {}", self.media.artist, self.media.title)
+        };
+        if text.chars().count() > 120 {
+            text = text.chars().take(117).collect::<String>() + "...";
+        }
+        let mut nid = NOTIFYICONDATAW {
+            cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+            hWnd: self.hwnd,
+            uID: 1,
+            uFlags: NIF_TIP,
+            ..Default::default()
+        };
+        for (i, ch) in text.encode_utf16().take(127).enumerate() {
+            nid.szTip[i] = ch;
+        }
+        unsafe {
+            let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
+        }
+    }
+
+    pub fn tray_remove(&mut self) {
+        if !self.tray_added {
+            return;
+        }
+        let nid = NOTIFYICONDATAW {
+            cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+            hWnd: self.hwnd,
+            uID: 1,
+            ..Default::default()
+        };
+        unsafe {
+            let _ = Shell_NotifyIconW(NIM_DELETE, &nid);
+        }
+        self.tray_added = false;
+    }
+}
+
+/// Menu actions, keyed by row index in `menu_rows()`.
+pub fn menu_action(index: usize) {
+    let a = app();
+    match index {
+        0 => {
+            a.settings.show_title = !a.settings.show_title;
+            a.settings.save();
+            a.redraw();
+        }
+        1 => {
+            a.settings.show_volume = !a.settings.show_volume;
+            a.settings.save();
+            if !a.settings.show_volume && a.flyout_visible {
+                a.hide_popups();
+            }
+            a.redraw();
+        }
+        2 => {
+            a.settings.show_viz = !a.settings.show_viz;
+            a.settings.save();
+            a.redraw();
+        }
+        3 => {
+            a.settings.hide_when_idle = !a.settings.hide_when_idle;
+            a.settings.save();
+            a.idle_hidden = a.settings.hide_when_idle && !a.media.has_session;
+            a.sync_visibility();
+        }
+        4 => {
+            crate::config::set_autostart(!crate::config::autostart_enabled());
+        }
+        6 => {
+            a.settings.offset_px = 0;
+            a.settings.target_monitor_left = i32::MIN;
+            a.settings.save();
+            a.suppressed = false;
+            a.sync_visibility();
+            a.redraw();
+        }
+        7 => {
+            a.suppressed = !a.suppressed;
+            a.sync_visibility();
+        }
+        9 => {
+            a.shutdown();
+        }
+        _ => {}
+    }
+    let _ = PILL_H;
+}
+
+impl App {
+    /// 30 fps visualizer tick: pull loopback audio, recompute bars, blit the pill when they move.
+    pub fn tick_viz(&mut self) {
+        if !self.viz.avail {
+            // capture failed (no device yet, exotic format): retry every few seconds
+            if self.viz_retry == 0 {
+                self.viz.retry();
+                self.viz_retry = 90;
+                if self.viz.avail {
+                    self.redraw();
+                }
+            } else {
+                self.viz_retry -= 1;
+            }
+            return;
+        }
+        if !self.visible || !self.settings.show_viz {
+            // Hidden (fullscreen game, "Hide for now", ...): just drain the loopback so no
+            // stale audio piles up, and let the bars fall without redrawing anything.
+            self.viz.drain();
+            let _ = self.viz.update(false);
+            return;
+        }
+        let got = self.viz.pull();
+        let moved = self.viz.update(got);
+        if !moved {
+            return;
+        }
+        self.canvas.px.copy_from_slice(&self.base.px);
+        crate::ui_pill::draw_viz(&mut self.canvas, &self.layout, &self.viz.bars, self.settings.viz_style);
+        // Present at the docked position directly: docking is re-resolved by the 700 ms
+        // geometry tick, so no need to enumerate the taskbars 30 times a second.
+        present(self.hwnd, &self.canvas, self.pos.0, self.pos.1);
+    }
+}

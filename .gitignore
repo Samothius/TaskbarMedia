@@ -1,0 +1,26 @@
+# Rust build output
+/rust/target/
+
+# .NET / WPF build output
+/bin/
+/obj/
+*.user
+*.suo
+
+# Built binaries (download from GitHub Releases instead)
+/dist/
+/csharp/*.exe
+/store/out/
+/store/stage/
+
+# Signing material — never commit
+*.pfx
+*.cer
+*.p12
+*.key
+*.pem
+
+# OS noise
+Thumbs.db
+desktop.ini
+.DS_Store
