@@ -20,8 +20,8 @@ Click the speaker button and a full audio mixer opens above it:
 • Bass / Mid / Treble equalizer (±12 dB) powered by EqualizerAPO if it is installed
 • Mouse wheel over the speaker icon nudges the volume of the playing app
 
-Four visualizer styles (Bars, Dots, Mirror, Wave) react to the actual audio mix — click the visualizer
-to cycle between them.
+Four visualizer styles (Spectrum, Segments, Mirror, Wave) react to the actual audio mix in a
+cyan-to-pink gradient — click the visualizer to cycle between them.
 
 Why it stays out of the way:
 • The pill hides automatically over fullscreen games and videos
@@ -45,12 +45,15 @@ playing", "Start with Windows" and "Reset position".
 - Start with Windows (opt-in)
 - No telemetry, no network access, ~2.5 MB memory
 
-## What's new in this version (3.4.0)
-- Mouse wheel over the volume icon adjusts the playing app's volume
-- Mixer panel is centred over the pill
-- Divider between the transport and volume buttons is centred
-- Four visualizer styles, click the visualizer to cycle them
+## What's new in this version (3.6.0)
+- Redesigned visualizers: 9 bands in a cyan-to-pink gradient, anti-aliased with soft glow and
+  smooth sub-pixel motion
+- New LED-segment style (replaces Dots); Wave now has a glowing gradient fill
+- The pill no longer jumps to another monitor's taskbar when a fullscreen game hides the taskbar
+  or after alt-tab; the host monitor is remembered per display
+- Dragging the pill takes a deliberate move and only re-docks on another monitor's taskbar
 - High-DPI rendering (125% / 150% / 200% scaling) with PerMonitorV2 manifest
+- Mouse wheel over the volume icon adjusts the playing app's volume
 
 ## Keywords (max 7)
 volume mixer, taskbar, media controls, equalizer, audio, visualizer, now playing

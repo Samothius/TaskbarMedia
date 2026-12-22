@@ -102,6 +102,13 @@ impl Canvas {
         self.px[i] = (a << 24) | (r << 16) | (g << 8) | b;
     }
 
+    /// Blends a colour at a physical pixel with a 0..1 coverage, no DPI scaling applied.
+    /// For custom anti-aliased drawing (the visualizer works in physical pixel space).
+    #[inline]
+    pub fn put(&mut self, x: i32, y: i32, col: Col, cov: f32) {
+        self.blend(x, y, col, cov);
+    }
+
     /// Blends a coverage mask (0..255) of a solid color (used for text/icons).
     #[inline]
     pub fn blend_cov(&mut self, x: i32, y: i32, col: Col, cov: f32) {
@@ -291,7 +298,8 @@ fn in_triangle(p: (f32, f32), a: (f32, f32), b: (f32, f32), c: (f32, f32)) -> bo
     !(neg && pos)
 }
 
-fn round_rect_sdf(px: f32, py: f32, x0: f32, y0: f32, x1: f32, y1: f32, r: f32) -> f32 {
+/// Signed distance (px) to a rounded rectangle: negative inside, positive outside.
+pub fn round_rect_sdf(px: f32, py: f32, x0: f32, y0: f32, x1: f32, y1: f32, r: f32) -> f32 {
     let cx = (x0 + x1) * 0.5;
     let cy = (y0 + y1) * 0.5;
     let hx = (x1 - x0) * 0.5 - r;

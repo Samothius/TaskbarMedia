@@ -10,7 +10,10 @@ immediately left of the system tray icons.
 "Memory") and **0 % CPU** instead of a 110 MB WPF/.NET process. The old WPF/WinForms version is
 kept in `csharp/` (source at the repo root, binaries in `csharp/`).
 
-**v3.5 (current)** — the pill no longer jumps to the second monitor: taskbar-missing states hold
+**v3.6 (current)** — redesigned visualizers: 9 bands in a cyan→pink gradient, anti-aliased SDF
+rendering with vertical gradients and glow, sub-pixel heights, LED-segment style replacing the old
+blobby Dots, filled glow Wave. Details under *What's new in v3.6*.
+**v3.5** — the pill no longer jumps to the second monitor: taskbar-missing states hold
 instead of falling back to another monitor's taskbar, host monitor remembered by device name, drag
 dead zone + re-dock only on the other taskbar strip. Details under *What's new in v3.5*.
 **v3.4** — high-DPI support (PerMonitorV2), scale re-detected on drag.
@@ -23,6 +26,35 @@ z-order fix.
 [🎨 ▁▄▇▅█▃▂  Lamb of God — The Killing Floor  ⏮ ▶ ⏭ │ 🔊] ^ …  TUR
                                                           └─ 8 px left of the tray
 ```
+
+## What's new in v3.6
+
+- **Visualizers rebuilt — smoother, in colour, and actually anti-aliased.** The old 7 flat cyan
+  bars (3 px wide, integer heights, two-colour cyan→white blend) were the thing that looked
+  pixelated:
+  - **9 bands** in a **43 × 20 px** slot (was 7 bands / 33 × 18 → the pill is 379 px wide instead of
+    369). Every shape is rasterised straight from a **signed distance field in physical pixels**:
+    a 1-px analytic AA band, a vertical gradient (dim base → bright, white-lifted tip) and a tight
+    soft glow (σ ≈ 1 px, strength 0.26). Heights are **floats**, so a bar rises and falls
+    continuously instead of stepping one pixel row at a time. Same drawing model at 125 / 150 / 200 %
+    DPI because the SDF is evaluated in physical pixels.
+  - **Palette** (`RAMP` in `ui_pill.rs`): cyan `#22DEFF` → azure `#4896FF` → indigo `#7E6EFF` →
+    violet `#C660F8` → pink `#FF6CBE`. An amber treble end was tried and dropped — it clashed
+    with the pill's cyan accent; the cool range reads as one design instead of RGB rainbow.
+  - **Styles** (click the visualizer to cycle, saved as `VizStyle`):
+    - `Spectrum` — gradient bars from the baseline.
+    - `Segments` — LED level meter: 6 rounded 3 × 2 px segments per band; the topmost segment fades
+      with the sub-segment part of the level. **Replaced the old `Dots`** (three 3.4 px circles per
+      band) after review: at 3 px a circle is a blob, so dots read as cheap and smeared.
+    - `Mirror` — bars growing from the centre line, dim centre → bright tips.
+    - `Wave` — a Catmull-Rom curve through the band levels: translucent gradient fill under it, a
+      bright AA stroke with glow on top (was a dotted polyline).
+  - **Audio smoothing** (`viz.rs`): attack 0.62 → 0.52, release 0.26 → 0.20, redraw threshold
+    0.004 → 0.0025 so the quiet upper bands visibly move too. A peak-hold cap was prototyped and
+    removed — at this size the gap under the cap read as a stray pixel.
+  - Measured: **0.56 % of one core** while playing at 30 fps (aim was ≤ 1 %), 0.00 % idle,
+    2.81 MB WS-private, exe 863 KB (+9 KB).
+  - `render.rs` gained `Canvas::put` (physical-pixel coverage blend) and a public `round_rect_sdf`.
 
 ## What's new in v3.5
 
@@ -71,7 +103,8 @@ z-order fix.
   was removed too, so the pill is 369 px and balanced 8 px / 9 px at its ends.
 - **Four visualizer styles — click the visualizer on the pill to cycle** (saved as `VizStyle`):
   `Bars` (classic spectrum), `Dots` (three stacked LEDs per band), `Mirror` (bars growing from the
-  centre line), `Wave` (smoothed curve through the band levels with a dot per band). The
+  centre line), `Wave` (smoothed curve through the band levels with a dot per band). *(v3.6
+  replaced these — see What's new in v3.6.)* The
   visualizer slot highlights on hover; clicking it no longer starts a pill drag. Bar decay no
   longer leaves ghosts: the cached base canvas is now stored *before* the bars are drawn.
 - **Manifest embedded** (`app.manifest`, PerMonitorV2 DPI awareness + Win10/11 supportedOS) via
@@ -144,10 +177,10 @@ own pixels simply never loads any of that. Nothing else was needed to fix it.
 
 ## Features (v3)
 
-- **Audio visualizer** next to the album art: 7 cyan bars (3×18 px) reacting to what is
-  actually heard — WASAPI **loopback** capture of the playback mix → 1024-point radix-2 FFT →
-  7 log-spaced bands (45 Hz – 12 kHz), per-band auto-gain (fast attack / slow release) so
-  quiet and loud tracks both fill, noise gate so silence sits at flat 2 px dots. 30 fps timer,
+- **Audio visualizer** next to the album art: 9 gradient bars (43×20 px slot) reacting to what
+  is actually heard — WASAPI **loopback** capture of the playback mix → 1024-point radix-2 FFT →
+  9 log-spaced bands (45 Hz – 12 kHz), per-band auto-gain (fast attack / slow release) so
+  quiet and loud tracks both fill, noise gate so silence sits at short dim stubs. 30 fps timer,
   custom blit of only the bar area (base pill canvas is cached and memcpy'd, no GDI text per
   frame). Turn it off with right-click → *Show visualizer*; with *Show track title* off the
   bars take the name's place.
@@ -156,7 +189,7 @@ own pixels simply never loads any of that. Nothing else was needed to fix it.
 - **🔊 volume button** opens the **mixer panel** above the pill (devices, master, per-app
   sessions, EQ — see *What's new in v3.2*). It closes on outside click, Esc, or the button itself.
   Mouse wheel over this button while it is hovered changes the media app's volume (v3.3).
-- **Visualizer** — click it to cycle the style (Bars · Dots · Mirror · Wave).
+- **Visualizer** — click it to cycle the style (Spectrum · Segments · Mirror · Wave).
 - **Drag** the pill horizontally to move it; drag it onto the **other monitor's taskbar** to
   re-dock there (`Shell_SecondaryTrayWnd` + `ClockButton`). *Reset position* re-docks to the
   primary tray. Offset and host monitor are saved.

@@ -9,8 +9,9 @@ system tray. One small native exe — no installer, no .NET, no background servi
 
 - **Now playing** — album art, `Artist — Title`, and **⏮ ▶/⏸ ⏭** for whatever is playing (Spotify,
   browsers, VLC …) via the Windows media session.
-- **Visualizer** — 7-band spectrum driven by the actual output (WASAPI loopback). Click it to cycle
-  four styles. Right-click to turn it off.
+- **Visualizer** — 9-band spectrum driven by the actual output (WASAPI loopback): anti-aliased
+  gradient bars with a soft glow. Click it to cycle four styles — Spectrum · Segments · Mirror ·
+  Wave. Right-click to turn it off.
 - **Mixer panel** — click the speaker button: switch output device and set it as default, master
   volume, and per-app volume/mute for every app that is playing.
 - **Equalizer** — Bass / Mid / Treble in the same panel, applied system-wide through

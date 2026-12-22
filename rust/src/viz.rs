@@ -5,11 +5,11 @@
 use windows::Win32::Media::Audio::*;
 use windows::Win32::System::Com::*;
 
-pub const BARS: usize = 7;
+pub const BARS: usize = 9;
 pub const BAR_W: i32 = 3;
 pub const BAR_GAP: i32 = 2;
 pub const VIZ_W: i32 = BARS as i32 * BAR_W + (BARS as i32 - 1) * BAR_GAP;
-pub const VIZ_H: i32 = 18;
+pub const VIZ_H: i32 = 20;
 
 const N: usize = 1024;
 const F_LO: f32 = 45.0;
@@ -185,7 +185,7 @@ impl Viz {
         }
         let mut moved = false;
         for i in 0..BARS {
-            if (self.bars[i] - before[i]).abs() > 0.004 {
+            if (self.bars[i] - before[i]).abs() > 0.0025 {
                 moved = true;
             }
         }
@@ -253,7 +253,8 @@ impl Viz {
                 0.0
             };
             let prev = self.bars[i];
-            self.bars[i] = if target > prev { prev + (target - prev) * 0.62 } else { prev + (target - prev) * 0.26 };
+            // Fast attack, gentler release: reaches the level quickly, falls smoothly.
+            self.bars[i] = if target > prev { prev + (target - prev) * 0.52 } else { prev + (target - prev) * 0.20 };
             if self.bars[i] < 0.004 {
                 self.bars[i] = 0.0;
             }

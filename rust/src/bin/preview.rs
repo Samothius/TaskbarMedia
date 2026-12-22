@@ -13,11 +13,11 @@ mod ui_popup;
 mod config;
 
 mod viz {
-    pub const BARS: usize = 7;
+    pub const BARS: usize = 9;
     pub const BAR_W: i32 = 3;
     pub const BAR_GAP: i32 = 2;
     pub const VIZ_W: i32 = BARS as i32 * BAR_W + (BARS as i32 - 1) * BAR_GAP;
-    pub const VIZ_H: i32 = 18;
+    pub const VIZ_H: i32 = 20;
 }
 
 use render::*;
@@ -116,7 +116,7 @@ fn main() {
         viz_style: 1,
     };
 
-    let bars = [0.2f32, 0.55, 0.9, 0.7, 0.4, 0.15, 0.6];
+    let bars = [0.22f32, 0.52, 0.88, 0.66, 0.44, 0.30, 0.58, 0.40, 0.22];
     let (mut pill1, l1) = render_pill(&p1);
     ui_pill::draw_viz(&mut pill1, &l1, &bars, 0);
     let (mut pill2, l2) = render_pill(&p2);
@@ -127,8 +127,6 @@ fn main() {
     let (mut pill3, l3) = render_pill(&p3);
     ui_pill::draw_viz(&mut pill3, &l3, &bars, 2);
 
-    p1.title = "x".into();
-    p1.artist.clear();
     p1.viz_style = 3;
     let (mut pill4, l4) = render_pill(&p1);
     ui_pill::draw_viz(&mut pill4, &l4, &bars, 3);
@@ -256,7 +254,7 @@ fn main() {
             image::save_buffer(format!("{}/{}.png", dir, name), &rgba, c.w as u32, c.h as u32, image::ColorType::Rgba8).unwrap();
         };
         save("pill_bars", &pill1);
-        save("pill_dots", &pill2);
+        save("pill_segments", &pill2);
         save("pill_mirror", &pill3);
         save("pill_wave", &pill4);
         save("panel_full", &panel);
