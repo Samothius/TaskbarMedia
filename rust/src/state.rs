@@ -30,7 +30,10 @@ pub struct App {
     pub viz_retry: u32,
     pub hover: i32,
     pub dragging: bool,
+    /// Body press seen; becomes a drag only after the pointer travels past the dead zone.
+    pub drag_armed: bool,
     pub drag_start_cursor: i32,
+    pub drag_start_cursor_y: i32,
     pub drag_start_left: i32,
     pub press_button: i32,
     pub fullscreen: bool,
@@ -91,7 +94,9 @@ impl App {
             viz_retry: 0,
             hover: -1,
             dragging: false,
+            drag_armed: false,
             drag_start_cursor: 0,
+            drag_start_cursor_y: 0,
             drag_start_left: 0,
             press_button: -1,
             fullscreen: false,
@@ -224,7 +229,7 @@ impl App {
         }
         let pick = |i: usize| {
             let b = &bars[i];
-            Taskbar { hwnd: b.hwnd, bar: b.bar, tray: b.tray, primary: b.primary, monitor: b.monitor }
+            Taskbar { hwnd: b.hwnd, bar: b.bar, tray: b.tray, primary: b.primary, monitor: b.monitor, device: b.device.clone() }
         };
         if let Some(p) = cursor {
             for (i, b) in bars.iter().enumerate() {
@@ -232,12 +237,29 @@ impl App {
                     return Some(pick(i));
                 }
             }
+            return None;
         }
-        if self.settings.target_monitor_left != i32::MIN {
-            for (i, b) in bars.iter().enumerate() {
-                if b.monitor.left == self.settings.target_monitor_left {
-                    return Some(pick(i));
-                }
+        // The monitor the pill is docked to: matched by device name first (monitor coordinates
+        // move when displays are rearranged), then by the legacy saved left edge.
+        let dev = &self.settings.target_monitor_device;
+        if !dev.is_empty() {
+            if let Some(i) = bars.iter().position(|b| b.device.eq_ignore_ascii_case(dev)) {
+                return Some(pick(i));
+            }
+            if monitors().iter().any(|(d, _)| d.eq_ignore_ascii_case(dev)) {
+                // The monitor is still connected but its taskbar is not enumerable right now
+                // (hidden by a fullscreen app, Explorer restarting, display waking up). Hold the
+                // last position instead of appearing on another monitor's taskbar.
+                return None;
+            }
+            // Monitor unplugged / disabled: fall through to the primary taskbar.
+        } else if self.settings.target_monitor_left != i32::MIN {
+            let left = self.settings.target_monitor_left;
+            if let Some(i) = bars.iter().position(|b| b.monitor.left == left) {
+                return Some(pick(i));
+            }
+            if monitors().iter().any(|(_, r)| r.left == left) {
+                return None;
             }
         }
         for (i, b) in bars.iter().enumerate() {
@@ -245,6 +267,7 @@ impl App {
                 return Some(pick(i));
             }
         }
-        Some(pick(0))
+        // Never fall back to an arbitrary secondary taskbar: only an explicit drag docks there.
+        None
     }
 }

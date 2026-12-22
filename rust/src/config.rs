@@ -19,6 +19,9 @@ pub struct Settings {
     /// Physical X of the monitor whose taskbar hosts the pill; i32::MIN = primary.
     #[serde(rename = "TargetMonitorLeft", default = "default_monitor")]
     pub target_monitor_left: i32,
+    /// Device name of the monitor whose taskbar hosts the pill (`\\.\DISPLAY1`); empty = not set.
+    #[serde(rename = "TargetMonitorDevice", default)]
+    pub target_monitor_device: String,
     /// Core Audio endpoint id last selected in the mixer panel.
     #[serde(rename = "MixerDevice", default)]
     pub mixer_device: String,
@@ -53,6 +56,7 @@ impl Default for Settings {
             gap_from_tray: 8,
             offset_px: 0,
             target_monitor_left: i32::MIN,
+            target_monitor_device: String::new(),
             mixer_device: String::new(),
             eq_bass: 0.0,
             eq_mid: 0.0,

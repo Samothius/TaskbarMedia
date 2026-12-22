@@ -1,6 +1,6 @@
 [package]
 name = "TaskbarMedia"
-version = "3.4.0"
+version = "3.5.0"
 edition = "2021"
 description = "Play/pause + per-app volume controls docked on the Windows taskbar, left of the system tray."
 authors = ["Samothius"]

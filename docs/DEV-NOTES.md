@@ -10,8 +10,12 @@ immediately left of the system tray icons.
 "Memory") and **0 % CPU** instead of a 110 MB WPF/.NET process. The old WPF/WinForms version is
 kept in `csharp/` (source at the repo root, binaries in `csharp/`).
 
-**v3.3 (current)** — wheel-over-volume shortcut, centred panel, centred divider, 4 switchable
-visualizer styles, embedded PerMonitor-V2 manifest, license notices. Details under *What's new in v3.3*.
+**v3.5 (current)** — the pill no longer jumps to the second monitor: taskbar-missing states hold
+instead of falling back to another monitor's taskbar, host monitor remembered by device name, drag
+dead zone + re-dock only on the other taskbar strip. Details under *What's new in v3.5*.
+**v3.4** — high-DPI support (PerMonitorV2), scale re-detected on drag.
+**v3.3** — wheel-over-volume shortcut, centred panel, centred divider, 4 switchable
+visualizer styles, embedded PerMonitor-V2 manifest, license notices.
 **v3.2** — mixer panel, 3-band EQ, fixed-width pill, Inter font, original icon set, context-menu
 z-order fix.
 
@@ -19,6 +23,29 @@ z-order fix.
 [🎨 ▁▄▇▅█▃▂  Lamb of God — The Killing Floor  ⏮ ▶ ⏭ │ 🔊] ^ …  TUR
                                                           └─ 8 px left of the tray
 ```
+
+## What's new in v3.5
+
+- **The pill stays on the monitor you put it on.** Two ways it used to end up on the second
+  monitor are gone:
+  - The taskbar on the pill's monitor can vanish for a moment (exclusive-fullscreen games hide
+    it, Explorer restarts, a display wakes up). `pick_bar` then found no matching bar and fell
+    back to `bars[0]` — whichever taskbar `EnumWindows` happened to return first, which could be
+    the secondary monitor's — so the pill teleported to the other taskbar. Now it only ever falls
+    back to the **primary** taskbar (and only when its monitor is really gone), and while the
+    target monitor's taskbar is merely *missing* the pill stays hidden and waits for it instead
+    of appearing somewhere else.
+  - The host monitor is stored by **device name** (`\\.\DISPLAY1`, saved as `TargetMonitorDevice`)
+    instead of only by its X coordinate (`TargetMonitorLeft`), so rearranging or changing the
+    resolution of the displays no longer re-targets the pill to the wrong monitor. Old settings
+    files keep working (left-edge match is still honoured).
+- **Dragging is deliberate now.** A press on the artwork/title area used to start a drag
+  immediately, so a click with a couple of pixels of hand jitter rewrote `OffsetPx` (the stray
+  `OffsetPx: -1` every user ended up with) and any slip across monitors re-docked the pill. A
+  drag now starts only after the pointer travels ≥ 6 px, and re-docking to another monitor
+  additionally requires the pointer to be **on that monitor's taskbar strip** (taskbar rect +
+  48 px) — crossing the other display on the way leaves the pill where it is.
+- Context menu **Reset position** also clears `TargetMonitorDevice`.
 
 ## What's new in v3.4
 
@@ -188,7 +215,7 @@ ellipsis) at `wght=500/600, opsz=14`, families renamed to `Inter TBM Medium` / `
 
 `.cargo/config.toml` sets `+crt-static` (no VC runtime DLL needed) and `build.rs` (winres)
 embeds `../app.ico` + version info. Settings: `%APPDATA%\TaskbarMedia\settings.json` (`ShowTitle`, `ShowVolume`, `ShowViz`,
-`HideWhenIdle`, `GapFromTray`, `OffsetPx`, `TargetMonitorLeft`, `MixerDevice`, `EqBass`,
+`HideWhenIdle`, `GapFromTray`, `OffsetPx`, `TargetMonitorLeft`, `TargetMonitorDevice`, `MixerDevice`, `EqBass`,
 `EqMid`, `EqTreble`, `VizStyle`).
 Autostart: `HKCU\…\Run\TaskbarMedia`.
 

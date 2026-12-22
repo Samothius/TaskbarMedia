@@ -18,13 +18,16 @@ impl App {
             self.sync_visibility();
         }
         if !self.dragging {
-            // The pill may have been dragged to a monitor with another scaling factor.
-            let want = dpi_scale_for_taskbar(self.pick_bar(None).as_ref());
-            if (want - self.dpi_scale).abs() > 0.01 {
-                self.dpi_scale = want;
-                crate::render::set_scale(want);
-                self.hide_popups();
-                self.redraw();
+            // The pill may have been dragged to a monitor with another scaling factor. When no
+            // taskbar is resolvable (target taskbar hidden mid-transition) keep the current scale.
+            if let Some(bar) = self.pick_bar(None) {
+                let want = dpi_scale_for_taskbar(Some(&bar));
+                if (want - self.dpi_scale).abs() > 0.01 {
+                    self.dpi_scale = want;
+                    crate::render::set_scale(want);
+                    self.hide_popups();
+                    self.redraw();
+                }
             }
         }
         if self.fullscreen || self.dragging {
@@ -37,6 +40,9 @@ impl App {
     pub fn sync_visibility(&mut self) {
         let mut want = !self.fullscreen && !self.suppressed && !self.idle_hidden;
         if want {
+            // No dockable taskbar right now (ours is hidden mid-transition, e.g. while a
+            // fullscreen app restores the desktop): stay hidden instead of flashing up on
+            // another monitor's taskbar. pick_bar never substitutes a secondary taskbar.
             let collapsed = auto_hide() && {
                 match self.pick_bar(None) {
                     Some(b) => {
@@ -47,7 +53,7 @@ impl App {
                     None => false,
                 }
             };
-            if collapsed {
+            if collapsed || self.pick_bar(None).is_none() {
                 want = false;
             }
         }
@@ -216,6 +222,7 @@ pub fn menu_action(index: usize) {
         6 => {
             a.settings.offset_px = 0;
             a.settings.target_monitor_left = i32::MIN;
+            a.settings.target_monitor_device = String::new();
             a.settings.save();
             a.suppressed = false;
             a.sync_visibility();

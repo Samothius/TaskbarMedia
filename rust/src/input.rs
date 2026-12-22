@@ -51,9 +51,14 @@ impl App {
             self.redraw();
             return;
         }
+        // Body press: only becomes a drag once the pointer actually travels (see on_pill_move),
+        // so a click on the artwork/title — even one with a little hand jitter — never moves the
+        // pill or rewrites the saved offset/monitor.
         let p = cursor_pos();
-        self.dragging = true;
+        self.drag_armed = true;
+        self.dragging = false;
         self.drag_start_cursor = p.x;
+        self.drag_start_cursor_y = p.y;
         self.drag_start_left = self.pos.0;
     }
 
@@ -67,10 +72,21 @@ impl App {
             };
             let _ = TrackMouseEvent(&mut tme);
         }
-        if self.dragging && left_down {
-            self.do_drag();
+        if self.drag_armed && left_down {
+            if !self.dragging {
+                let threshold = (6.0 * crate::render::scale()).round().max(1.0) as i32;
+                let moved = (cursor_pos().x - self.drag_start_cursor).abs() >= threshold
+                    || (cursor_pos().y - self.drag_start_cursor_y).abs() >= threshold;
+                if moved {
+                    self.dragging = true;
+                }
+            }
+            if self.dragging {
+                self.do_drag();
+            }
             return;
         }
+        self.drag_armed = false;
         if self.dragging {
             self.dragging = false;
         }
@@ -90,7 +106,19 @@ impl App {
 
     fn do_drag(&mut self) {
         let p = cursor_pos();
-        let Some(bar) = self.pick_bar(Some(p)) else { return };
+        let Some(docked) = self.pick_bar(None) else { return };
+        // Re-docking to another monitor requires the pointer to be on that monitor's taskbar
+        // strip. Crossing a display on the way (or a flick that ends anywhere on the other
+        // screen) must never move the pill to the other taskbar.
+        let m = (48.0 * self.dpi_scale).round() as i32;
+        let on_strip = |b: &Taskbar| {
+            p.x >= b.bar.left - m && p.x <= b.bar.right + m && p.y >= b.bar.top - m && p.y <= b.bar.bottom + m
+        };
+        let bar = match self.pick_bar(Some(p)) {
+            Some(b) if b.hwnd == docked.hwnd => b,
+            Some(b) if on_strip(&b) => b,
+            _ => docked,
+        };
         let tb = bar.bar;
         let tray = bar.tray;
         if tb.right - tb.left < tb.bottom - tb.top {
@@ -107,6 +135,7 @@ impl App {
         self.pos = (new_left, top);
         self.settings.offset_px = new_left - default_left;
         self.settings.target_monitor_left = bar.monitor.left;
+        self.settings.target_monitor_device = bar.device.clone();
         present(self.hwnd, &self.canvas, new_left, top);
     }
 
@@ -124,9 +153,12 @@ impl App {
         }
         if self.dragging {
             self.dragging = false;
+            self.drag_armed = false;
             self.settings.save();
             self.place();
+            return;
         }
+        self.drag_armed = false;
     }
 
     pub fn on_pill_leave(&mut self) {

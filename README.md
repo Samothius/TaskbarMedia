@@ -16,7 +16,8 @@ system tray. One small native exe — no installer, no .NET, no background servi
 - **Equalizer** — Bass / Mid / Treble in the same panel, applied system-wide through
   [EqualizerAPO](https://sourceforge.net/projects/equalizerapo/) if it is installed.
 - **Mouse wheel** over the volume button changes the volume of the playing app.
-- **Multi-monitor** — drag the pill to another monitor's taskbar; it re-docks there.
+- **Multi-monitor** — drag the pill to another monitor's taskbar; it re-docks there. It never
+  hops monitors on its own (games, alt-tab, hidden taskbars).
 - **Hides over fullscreen apps and games** and never steals focus.
 - **Tray icon** with settings: show title / volume button / visualizer, hide when idle, start with
   Windows, reset position, exit.

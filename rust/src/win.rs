@@ -18,6 +18,30 @@ pub struct Taskbar {
     pub tray: RECT,
     pub primary: bool,
     pub monitor: RECT,
+    /// Stable monitor identity (`\\.\DISPLAY1`, ...). Monitor coordinates move when displays
+    /// are rearranged, the device name does not.
+    pub device: String,
+}
+
+/// Every active display: (device name, monitor rect).
+pub fn monitors() -> Vec<(String, RECT)> {
+    unsafe extern "system" fn cb(hmon: HMONITOR, _hdc: HDC, _rc: *mut RECT, lparam: LPARAM) -> BOOL {
+        let list = &mut *(lparam.0 as *mut Vec<(String, RECT)>);
+        let mut mi = MONITORINFOEXW {
+            monitorInfo: MONITORINFO { cbSize: std::mem::size_of::<MONITORINFOEXW>() as u32, ..Default::default() },
+            ..Default::default()
+        };
+        if GetMonitorInfoW(hmon, &mut mi as *mut MONITORINFOEXW as *mut MONITORINFO).as_bool() {
+            let n = mi.szDevice.iter().position(|&c| c == 0).unwrap_or(mi.szDevice.len());
+            list.push((String::from_utf16_lossy(&mi.szDevice[..n]), mi.monitorInfo.rcMonitor));
+        }
+        BOOL(1)
+    }
+    let mut out: Vec<(String, RECT)> = Vec::new();
+    unsafe {
+        let _ = EnumDisplayMonitors(None, None, Some(cb), LPARAM(&mut out as *mut Vec<(String, RECT)> as isize));
+    }
+    out
 }
 
 fn class_name(hwnd: HWND) -> String {
@@ -59,12 +83,18 @@ pub fn taskbars() -> Vec<Taskbar> {
             tray.left = bar.right - if primary { 320 } else { 72 };
         }
         let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let mut mi = MONITORINFOEXW {
+            monitorInfo: MONITORINFO { cbSize: std::mem::size_of::<MONITORINFOEXW>() as u32, ..Default::default() },
+            ..Default::default()
+        };
         let mut monitor = bar;
-        if GetMonitorInfoW(mon, &mut mi).as_bool() {
-            monitor = mi.rcMonitor;
+        let mut device = String::new();
+        if GetMonitorInfoW(mon, &mut mi as *mut MONITORINFOEXW as *mut MONITORINFO).as_bool() {
+            monitor = mi.monitorInfo.rcMonitor;
+            let n = mi.szDevice.iter().position(|&c| c == 0).unwrap_or(mi.szDevice.len());
+            device = String::from_utf16_lossy(&mi.szDevice[..n]);
         }
-        list.push(Taskbar { hwnd, bar, tray, primary, monitor });
+        list.push(Taskbar { hwnd, bar, tray, primary, monitor, device });
         BOOL(1)
     }
 
