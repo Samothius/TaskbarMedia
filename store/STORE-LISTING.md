@@ -31,10 +31,15 @@ Why it stays out of the way:
 
 Works on Windows 10 (1809 and later) and Windows 11, on any taskbar: drag the pill along the bar or
 to another monitor's taskbar and it remembers. Right-click for options such as "Hide when nothing is
-playing", "Start with Windows" and "Reset position".
+playing", "Prefer music apps", "Start with Windows" and "Reset position".
+
+Listening to music while a video plays? If a music app (Spotify, Apple Music and others) is
+playing, the pill keeps showing that music — title, artwork and controls — even when a video is
+playing in the foreground, so your play/pause button stays on the song.
 
 ## Features (bullet list for the Store "Features" field)
 - Media controls docked on the Windows taskbar (never steals focus)
+- Music apps stay on the pill while a video plays (Spotify, Apple Music and others)
 - Per-app audio mixer with icons, volume and mute
 - Output device switcher and Set default device
 - Master volume with mouse wheel support on the volume icon
