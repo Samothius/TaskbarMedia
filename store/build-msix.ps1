@@ -9,7 +9,7 @@
 # Submission packages must be built with those real values (and do NOT need -Sign:
 # the Store re-signs the package during certification).
 param(
-    [string]$Version = "3.6.0.0",
+    [string]$Version = "3.7.0.0",
     [string]$IdentityName = "Samothius.TaskbarMedia",
     [string]$Publisher = "CN=Samothius",
     [switch]$Sign,

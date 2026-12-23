@@ -12,6 +12,7 @@
 /csharp/*.exe
 /store/out/
 /store/stage/
+/store/tiles-preview.png
 
 # Signing material — never commit
 *.pfx

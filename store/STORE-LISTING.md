@@ -45,15 +45,14 @@ playing", "Start with Windows" and "Reset position".
 - Start with Windows (opt-in)
 - No telemetry, no network access, ~2.5 MB memory
 
-## What's new in this version (3.6.0)
-- Redesigned visualizers: 9 bands in a cyan-to-pink gradient, anti-aliased with soft glow and
-  smooth sub-pixel motion
-- New LED-segment style (replaces Dots); Wave now has a glowing gradient fill
-- The pill no longer jumps to another monitor's taskbar when a fullscreen game hides the taskbar
-  or after alt-tab; the host monitor is remembered per display
-- Dragging the pill takes a deliberate move and only re-docks on another monitor's taskbar
-- High-DPI rendering (125% / 150% / 200% scaling) with PerMonitorV2 manifest
-- Mouse wheel over the volume icon adjusts the playing app's volume
+## What's new in this version (3.7.0)
+- New app icon: dark squircle with a soft top sheen and a cyan → azure → violet play badge; the tray
+  and taskbar icons now come from the app's own icon resource
+- Music apps stay on the pill: a playing Spotify / Apple Music / … wins over a video playing in the
+  background (right-click → "Prefer music apps" turns it off)
+- The pill stays visible while the Start menu is open (Windows 10 drops the primary taskbar from
+  window enumeration during Start)
+- The pill returns about 60 ms after alt-tabbing out of a fullscreen game (was up to 0.7 s)
 
 ## Keywords (max 7)
 volume mixer, taskbar, media controls, equalizer, audio, visualizer, now playing

@@ -306,7 +306,9 @@ Autostart: `HKCU\…\Run\TaskbarMedia`.
 
 `store/` holds everything for the Store submission: `AppxManifest.xml` (`runFullTrust` desktop app,
 `windows.startupTask` extension, `Windows.Desktop` min 10.0.17763 / tested 26100), `build-msix.ps1`
-(stage + `makeappx pack` + optional dev signing), `Assets/` (tiles/logos from `app.ico`),
+(stage + `makeappx pack` + optional dev signing), `Assets/` (tiles/logos/splash regenerated from
+`assets/app-icon.svg` by `store/build-tiles.ps1`: #15171A tiles with a soft radial halo behind the
+icon and the Inter SemiBold wordmark, plated + unplated `targetsize-N` icon sets),
 `Screenshots/` (3 × 1920×1080), `STORE-LISTING.md`, `PRIVACY.md` and a step-by-step `README.md`.
 
 ```powershell
