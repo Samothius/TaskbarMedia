@@ -50,21 +50,14 @@ fn class_name(hwnd: HWND) -> String {
     String::from_utf16_lossy(&buf[..n.max(0) as usize])
 }
 
-pub fn taskbars() -> Vec<Taskbar> {
-    let mut out: Vec<Taskbar> = Vec::new();
-    unsafe extern "system" fn cb(hwnd: HWND, lparam: LPARAM) -> BOOL {
-        let list = &mut *(lparam.0 as *mut Vec<Taskbar>);
-        let cls = class_name(hwnd);
-        let primary = cls == "Shell_TrayWnd";
-        if !primary && cls != "Shell_SecondaryTrayWnd" {
-            return BOOL(1);
-        }
+fn make_bar(hwnd: HWND, primary: bool) -> Option<Taskbar> {
+    unsafe {
         if !IsWindowVisible(hwnd).as_bool() {
-            return BOOL(1);
+            return None;
         }
         let mut bar = RECT::default();
         if GetWindowRect(hwnd, &mut bar).is_err() || bar.right <= bar.left || bar.bottom <= bar.top {
-            return BOOL(1);
+            return None;
         }
         let mut h_tray = FindWindowExW(Some(hwnd), None, w!("TrayNotifyWnd"), None).unwrap_or_default();
         if h_tray.0.is_null() {
@@ -94,12 +87,38 @@ pub fn taskbars() -> Vec<Taskbar> {
             let n = mi.szDevice.iter().position(|&c| c == 0).unwrap_or(mi.szDevice.len());
             device = String::from_utf16_lossy(&mi.szDevice[..n]);
         }
-        list.push(Taskbar { hwnd, bar, tray, primary, monitor, device });
+        Some(Taskbar { hwnd, bar, tray, primary, monitor, device })
+    }
+}
+
+pub fn taskbars() -> Vec<Taskbar> {
+    let mut out: Vec<Taskbar> = Vec::new();
+    unsafe extern "system" fn cb(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let list = &mut *(lparam.0 as *mut Vec<Taskbar>);
+        let cls = class_name(hwnd);
+        let primary = cls == "Shell_TrayWnd";
+        if primary || cls == "Shell_SecondaryTrayWnd" {
+            if let Some(b) = make_bar(hwnd, primary) {
+                list.push(b);
+            }
+        }
         BOOL(1)
     }
 
     unsafe {
         let _ = EnumWindows(Some(cb), LPARAM(&mut out as *mut Vec<Taskbar> as isize));
+    }
+    // Windows 10 hosts the Start menu inside the primary taskbar's window: while Start (or
+    // Search) is open, explorer drops Shell_TrayWnd from top-level enumeration, so EnumWindows
+    // does not yield it even though the bar is still there (visible, same rect, same tray).
+    // FindWindowW keeps finding it by class — add it back so the pill stays docked and visible
+    // while the Start menu is open instead of interpreting the bar as "not available".
+    if !out.iter().any(|b| b.primary) {
+        if let Ok(h) = unsafe { FindWindowW(w!("Shell_TrayWnd"), None) } {
+            if let Some(b) = make_bar(h, true) {
+                out.push(b);
+            }
+        }
     }
     out
 }
@@ -371,8 +390,34 @@ pub fn keep_topmost(hwnd: HWND) {
     }
 }
 
-/// Standard tray application icon: dark rounded square with a blue play triangle.
+/// Tray icon: the exe's own embedded icon (`app.ico`), so the tray always matches the app logo
+/// and the current monitor's DPI (the shell small icon is exactly the tray size). Falls back to
+/// the drawn play badge if the icon resource is missing.
 pub fn make_tray_icon() -> HICON {
+    unsafe {
+        if let Ok(exe) = std::env::current_exe() {
+            let path: Vec<u16> = exe.to_string_lossy().encode_utf16().chain(std::iter::once(0)).collect();
+            let mut large = HICON::default();
+            let mut small = HICON::default();
+            let n = ExtractIconExW(PCWSTR(path.as_ptr()), 0, Some(&mut large), Some(&mut small), 1);
+            if n > 0 {
+                if !small.0.is_null() {
+                    if !large.0.is_null() {
+                        let _ = DestroyIcon(large);
+                    }
+                    return small;
+                }
+                if !large.0.is_null() {
+                    return large;
+                }
+            }
+        }
+    }
+    drawn_tray_icon()
+}
+
+/// Hand-drawn fallback: dark rounded square with a blue play triangle.
+fn drawn_tray_icon() -> HICON {
     use crate::render::{Canvas, Col};
     let s = 32;
     // Pixel-exact 32x32 bitmap: drawn unscaled, Windows scales it for the tray itself.

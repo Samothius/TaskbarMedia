@@ -9,6 +9,8 @@ system tray. One small native exe — no installer, no .NET, no background servi
 
 - **Now playing** — album art, `Artist — Title`, and **⏮ ▶/⏸ ⏭** for whatever is playing (Spotify,
   browsers, VLC …) via the Windows media session.
+- **Music first** — when a music app (Spotify, Apple Music, …) is playing it stays on the pill even
+  while a video plays in the foreground; right-click → *Prefer music apps* to turn it off.
 - **Visualizer** — 9-band spectrum driven by the actual output (WASAPI loopback): anti-aliased
   gradient bars with a soft glow. Click it to cycle four styles — Spectrum · Segments · Mirror ·
   Wave. Right-click to turn it off.
@@ -19,7 +21,8 @@ system tray. One small native exe — no installer, no .NET, no background servi
 - **Mouse wheel** over the volume button changes the volume of the playing app.
 - **Multi-monitor** — drag the pill to another monitor's taskbar; it re-docks there. It never
   hops monitors on its own (games, alt-tab, hidden taskbars).
-- **Hides over fullscreen apps and games** and never steals focus.
+- **Hides over fullscreen apps and games** and never steals focus; comes back the moment you
+  alt-tab out, and stays put while the Start menu is open.
 - **Tray icon** with settings: show title / volume button / visualizer, hide when idle, start with
   Windows, reset position, exit.
 

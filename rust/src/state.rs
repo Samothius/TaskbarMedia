@@ -136,7 +136,7 @@ impl App {
         };
         a.eq = Eq::new(a.settings.eq_bass, a.settings.eq_mid, a.settings.eq_treble);
         a.mixer.reload(&a.settings.mixer_device);
-        a.media.refresh();
+        a.media.refresh(a.settings.prefer_music_apps, &a.settings.music_apps);
         let target = if a.media.has_session { a.media.app_name() } else { String::new() };
         a.audio.set_target(&target);
         // High-DPI: draw everything at the taskbar's monitor scale (logical layout -> physical).

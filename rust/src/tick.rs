@@ -36,6 +36,33 @@ impl App {
         self.sync_visibility();
     }
 
+    /// Fast (90 ms) check so the pill reacts to a fullscreen app ending or the taskbar becoming
+    /// usable again (alt-tab out of a game) within ~100 ms instead of waiting for the 700 ms
+    /// docking tick. Costs one `fullscreen_active` probe; while the pill is visible and nothing
+    /// changed it does nothing else.
+    pub fn tick_fast(&mut self) {
+        if self.dragging {
+            return;
+        }
+        let fs = fullscreen_active(self.hwnd);
+        if fs != self.fullscreen {
+            self.fullscreen = fs;
+            if fs {
+                self.hide_popups();
+            }
+            self.sync_visibility();
+            return;
+        }
+        if fs {
+            return;
+        }
+        if !self.visible {
+            // Hidden without a fullscreen app in the way: the bar may just have come back
+            // (game mode restore, Explorer redrawing the taskbar). Re-evaluate cheaply.
+            self.sync_visibility();
+        }
+    }
+
     /// Shows/hides the pill based on fullscreen, auto-hide taskbar, idle and the menu toggle.
     pub fn sync_visibility(&mut self) {
         let mut want = !self.fullscreen && !self.suppressed && !self.idle_hidden;
@@ -95,7 +122,7 @@ impl App {
 
     pub fn tick_media(&mut self) {
         self.tick = self.tick.wrapping_add(1);
-        let changed = self.media.refresh();
+        let changed = self.media.refresh(self.settings.prefer_music_apps, &self.settings.music_apps);
         self.audio.set_target(&if self.media.has_session { self.media.app_name() } else { String::new() });
         let idle = self.settings.hide_when_idle && !self.media.has_session;
         let idle_changed = idle != self.idle_hidden;
@@ -217,9 +244,14 @@ pub fn menu_action(index: usize) {
             a.sync_visibility();
         }
         4 => {
+            a.settings.prefer_music_apps = !a.settings.prefer_music_apps;
+            a.settings.save();
+            a.tick_media();
+        }
+        5 => {
             crate::config::set_autostart(!crate::config::autostart_enabled());
         }
-        6 => {
+        7 => {
             a.settings.offset_px = 0;
             a.settings.target_monitor_left = i32::MIN;
             a.settings.target_monitor_device = String::new();
@@ -228,11 +260,11 @@ pub fn menu_action(index: usize) {
             a.sync_visibility();
             a.redraw();
         }
-        7 => {
+        8 => {
             a.suppressed = !a.suppressed;
             a.sync_visibility();
         }
-        9 => {
+        10 => {
             a.shutdown();
         }
         _ => {}

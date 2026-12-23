@@ -124,7 +124,7 @@ pub unsafe extern "system" fn pill_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM,
         match wparam.0 {
             1 => app().tick_geometry(),
             2 => app().tick_media(),
-            3 => {}
+            3 => app().tick_fast(),
             4 => app().tick_viz(),
             _ => {}
         }

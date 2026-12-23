@@ -10,7 +10,12 @@ immediately left of the system tray icons.
 "Memory") and **0 % CPU** instead of a 110 MB WPF/.NET process. The old WPF/WinForms version is
 kept in `csharp/` (source at the repo root, binaries in `csharp/`).
 
-**v3.6 (current)** — redesigned visualizers: 9 bands in a cyan→pink gradient, anti-aliased SDF
+**v3.7 (current)** — new app icon (gradient play badge from `assets/app-icon.svg`, tray icon now
+taken from the exe's own icon resource), music-app priority (a playing Spotify & co. stays on the
+pill while a video plays — right-click → *Prefer music apps*), pill stays visible while the Windows
+Start menu is open, and near-instant return after alt-tabbing out of a fullscreen game (90 ms
+visibility tick instead of the 700 ms docking tick). Details under *What's new in v3.7*.
+**v3.6** — redesigned visualizers: 9 bands in a cyan→pink gradient, anti-aliased SDF
 rendering with vertical gradients and glow, sub-pixel heights, LED-segment style replacing the old
 blobby Dots, filled glow Wave. Details under *What's new in v3.6*.
 **v3.5** — the pill no longer jumps to the second monitor: taskbar-missing states hold
@@ -26,6 +31,41 @@ z-order fix.
 [🎨 ▁▄▇▅█▃▂  Lamb of God — The Killing Floor  ⏮ ▶ ⏭ │ 🔊] ^ …  TUR
                                                           └─ 8 px left of the tray
 ```
+
+## What's new in v3.7
+
+- **New logo** (`assets/app-icon.svg` → `app.ico`, sizes 16/20/24/32/40/48/64/128/256): dark
+  squircle with a top sheen and a rounded play triangle in the pill's own cyan → azure → violet
+  gradient, soft glow underneath, 2 px dark edge so it still reads on a light taskbar. Rendered by
+  Inkscape, packed by `assets/build_app_icon.py` (stdlib only). The tray icon is no longer drawn by
+  hand: `make_tray_icon()` pulls the exe's embedded icon with `ExtractIconExW` (the shell small
+  icon = exact tray size at the current DPI), keeping the old drawn badge as a fallback.
+- **Music apps win while they are playing.** `media.rs` used to follow only
+  `GetCurrentSession()`. Now it walks `GetSessions()`: when *Prefer music apps* is on (default) a
+  **playing** session whose app id contains a music-app token (`MusicApps` in settings; defaults:
+  spotify, applemusic, zunemusic/itunes, musicbee, foobar2000, aimp, winamp, deezer, tidal, qobuz,
+  amazonmusic, youtubemusic/ytmusic, soundcloud, plexamp) is selected instead of the system's
+  current (video) session. Ties: the current session if it is music itself, otherwise the first
+  playing music session. With no music playing, behaviour is unchanged. The chosen session is also
+  what the transport buttons and the wheel-volume control drive. Right-click → *Prefer music apps*
+  toggles it; persisted as `PreferMusicApps`.
+- **Pill stays visible while the Start menu is open.** Windows 10 hosts Start inside the primary
+  taskbar window and, while it is open, **drops `Shell_TrayWnd` from `EnumWindows`** even though the
+  bar is still visible at the same rect with its tray. `taskbars()` now supplements the enumeration
+  with `FindWindowW("Shell_TrayWnd")` when no primary bar came back, so `pick_bar` no longer sees
+  "no taskbar" and hides the pill. (Measured with the pill visible: Start open → visible, closed →
+  still docked at 2032,1044–2199,1076.)
+- **Alt-tab out of a game in ~60 ms, not ~700 ms.** The fullscreen/visibility check only ran on the
+  700 ms docking timer. Timer 3 (90 ms, previously unused) now runs `tick_fast()`: re-check
+  `fullscreen_active`, on change sync visibility, and while hidden without a fullscreen app in the
+  way re-run `sync_visibility` until the bar is back. Measured with a synthetic topmost fullscreen
+  window: hidden 78 ms after it covers the monitor, visible 59 ms after it shrinks again. Idle CPU
+  still reads 0.00 % over 6 s, memory unchanged.
+- Dev bins: `smtcprobe` (dumps every SMTC session and what the pill would pick;
+  `smtcprobe --check` validates the music-app matcher) and `smtcfake` (publishes a fake SMTC
+  session via `ISystemMediaTransportControlsInterop` — copy the exe to `Spotify.exe` to act as a
+  music app). Verified end-to-end: video session current + `Spotify.exe` playing → pill picks
+  `Spotify.exe` ("Test Song"); `--no-prefer` picks the video.
 
 ## What's new in v3.6
 
@@ -195,24 +235,28 @@ own pixels simply never loads any of that. Nothing else was needed to fix it.
   primary tray. Offset and host monitor are saved.
 - **Never paints over fullscreen apps / games:** hides when a fullscreen window covers its
   monitor or the taskbar is buried under a foreign fullscreen window; returns when it ends.
-- **Tray icon** (dark rounded square, cyan play triangle) — left/right click opens the menu;
+- **Tray icon** — the exe's own icon (`app.ico`: dark squircle, cyan→violet play badge) via
+  `ExtractIconExW`, so it matches the app logo and the monitor DPI; left/right click opens the menu;
   Windows 10 keeps new icons in the overflow panel by default (drag it out if you want it
   visible).
 - **Context menu** (right-click on the pill or on the tray icon): Show track title · Show volume
-  button · Hide when nothing is playing · Start with Windows · Reset position · Hide for now ·
-  Exit. Fully custom-drawn (dark, cyan check marks) by the same software rasterizer as the pill.
+  button · Show visualizer · Hide when nothing is playing · Prefer music apps · Start with Windows ·
+  Reset position · Hide for now · Exit. Fully custom-drawn (dark, cyan check marks) by the same
+  software rasterizer as the pill.
 - Never takes focus (`WS_EX_NOACTIVATE`, `WM_MOUSEACTIVATE → MA_NOACTIVATE`), topmost above the
   taskbar, per-pixel hit testing (rounded corners click through).
-- Re-docks every 700 ms; follows tray changes, DPI/monitor changes, auto-hide taskbars; media
-  poll 1 s (all on the same UI thread, no worker threads).
+- Re-docks every 700 ms; follows tray changes, DPI/monitor changes, auto-hide taskbars; a separate
+  90 ms tick re-checks fullscreen/visibility (so leaving a game or closing Start is near-instant);
+  media poll 1 s (all on the same UI thread, no worker threads).
 
 ## Files
 
 ```
 TaskbarMedia/
-├─ dist/TaskbarMedia.exe     ← THE app (Rust, 0.84 MB, double-click, no install)
+├─ dist/TaskbarMedia.exe     ← THE app (Rust, 0.87 MB, double-click, no install)
 ├─ rust/                     ← v3 Rust source (Cargo.toml, build.rs, src/, assets/)
 ├─ assets/icons/*.svg        ← original icon set (24-unit grid, edit in Inkscape)
+├─ assets/app-icon.svg       ← app logo source → app.ico via assets/build_app_icon.py
 ├─ csharp/                   ← v2 WPF binaries kept for reference (25 MB / 72 MB)
 ├─ *.cs / *.xaml / *.csproj  ← v2 C# source (WPF + WinForms, kept as fallback)
 └─ README.md
@@ -231,7 +275,10 @@ icons, `IPolicyConfig` default switch · `audio.rs` pill mute state for the play
 Dev binaries (`src/bin/`): `preview` renders pill/menu/panel offscreen to a PNG with fake data
 (`cargo run --release --bin preview -- out.png`), `audioprobe` dumps every device/session and can
 `set-default` / `set-app` / `mute-app` for verification, `eqprobe` prints raw loopback band
-amplitudes (used to prove EqualizerAPO really applies the EQ).
+amplitudes (used to prove EqualizerAPO really applies the EQ), `smtcprobe` dumps every SMTC
+session plus what the pill would select (`--check` validates the music-app matcher, `--no-prefer`
+disables the priority), `smtcfake <title> <artist> <secs> [paused]` publishes a fake SMTC session
+with no audio (copy the exe to `Spotify.exe` to act as a music app).
 
 ## Build
 
@@ -243,13 +290,16 @@ cargo build --release                        # → target/release/TaskbarMedia.e
 
 Icons: edit the SVG in `assets/icons/`, then export 48 px PNGs into `rust/assets/icons/`:
 `inkscape assets/icons/play.svg --export-type=png --export-width=48 --export-height=48 --export-background-opacity=0 --export-filename=rust/assets/icons/play.png`.
+App icon: edit `assets/app-icon.svg`, then `python3 assets/build_app_icon.py` (Inkscape → 9 PNG
+sizes → `app.ico`; stdlib only, rebuild the exe afterwards — `build.rs` embeds it and
+`make_tray_icon()` loads it from the exe's own resources).
 Fonts: Inter variable TTF subset with fontTools to Latin + Turkish (U+0020–017F, dashes, quotes,
 ellipsis) at `wght=500/600, opsz=14`, families renamed to `Inter TBM Medium` / `Inter TBM Semi`.
 
 `.cargo/config.toml` sets `+crt-static` (no VC runtime DLL needed) and `build.rs` (winres)
 embeds `../app.ico` + version info. Settings: `%APPDATA%\TaskbarMedia\settings.json` (`ShowTitle`, `ShowVolume`, `ShowViz`,
 `HideWhenIdle`, `GapFromTray`, `OffsetPx`, `TargetMonitorLeft`, `TargetMonitorDevice`, `MixerDevice`, `EqBass`,
-`EqMid`, `EqTreble`, `VizStyle`).
+`EqMid`, `EqTreble`, `VizStyle`, `PreferMusicApps`, `MusicApps`).
 Autostart: `HKCU\…\Run\TaskbarMedia`.
 
 ## Microsoft Store package (MSIX)
@@ -275,6 +325,18 @@ cd store
 
 ## Win32 / Rust pitfalls that cost hours
 
+- **While the Windows 10 Start menu is open, `EnumWindows` hides the primary taskbar.**
+  `Shell_TrayWnd` still exists — same hwnd, same class, visible, same rect, tray child intact —
+  but explorer drops it from top-level enumeration, so a taskbar scan returns only the secondary
+  bars. The pill read that as "my bar is gone" (`pick_bar → None`) and hid the whole time Start was
+  open. Fix: `taskbars()` supplements the enumeration with `FindWindowW("Shell_TrayWnd")` whenever
+  no primary came back (and `make_bar` still checks visibility + rect, so a genuinely hidden bar
+  stays hidden). `FindWindowW` finds it in that state even though `EnumWindows` does not.
+- **A 700 ms timer is too slow for "make the pill appear".** The fullscreen check lived only in
+  `tick_geometry`, so alt-tabbing out of an exclusive-fullscreen game left the pill missing for up
+  to 700 ms (plus the taskbar's own restore). Keep docking at 700 ms, but give fullscreen /
+  visibility its own 90 ms tick (`tick_fast`) and re-run `sync_visibility` while hidden and no
+  fullscreen app is in the way. Measured: 59 ms from "game window shrinks" to pill visible.
 - **A hidden topmost layered window can reappear *below* normal windows.** `ShowWindow(hwnd,
   SW_SHOWNOACTIVATE)` after a `SW_HIDE` does not re-insert the window at the top of the topmost
   band: the menu showed up under the browser window ("nothing happens on right click"). Fix:

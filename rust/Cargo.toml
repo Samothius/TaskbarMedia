@@ -1,6 +1,6 @@
 [package]
 name = "TaskbarMedia"
-version = "3.6.0"
+version = "3.7.0"
 edition = "2021"
 description = "Play/pause + per-app volume controls docked on the Windows taskbar, left of the system tray."
 authors = ["Samothius"]
@@ -34,6 +34,7 @@ windows = { version = "0.61", features = [
   "Win32_System_LibraryLoader",
   "Win32_System_Registry",
   "Win32_System_Threading",
+  "Win32_System_WinRT",
   "Win32_Media_Audio",
   "Win32_Media_Audio_Endpoints",
   "Win32_Devices_FunctionDiscovery",

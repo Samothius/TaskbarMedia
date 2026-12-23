@@ -34,11 +34,39 @@ pub struct Settings {
     /// Visualizer style index (0 bars, 1 dots, 2 mirror, 3 wave).
     #[serde(rename = "VizStyle", default)]
     pub viz_style: usize,
+    /// Prefer a playing music app (Spotify, ...) over the system's current session, so music
+    /// stays on the pill while a video plays in the background.
+    #[serde(rename = "PreferMusicApps", default = "default_true")]
+    pub prefer_music_apps: bool,
+    /// Lowercase substrings matched against the session's app id (e.g. "spotify").
+    #[serde(rename = "MusicApps", default = "default_music_apps")]
+    pub music_apps: Vec<String>,
 }
 
 fn default_true() -> bool {
     true
 }
+fn default_music_apps() -> Vec<String> {
+    DEFAULT_MUSIC_APPS.iter().map(|s| s.to_string()).collect()
+}
+pub const DEFAULT_MUSIC_APPS: &[&str] = &[
+    "spotify",
+    "applemusic",
+    "zunemusic",
+    "itunes",
+    "musicbee",
+    "foobar2000",
+    "aimp",
+    "winamp",
+    "deezer",
+    "tidal",
+    "qobuz",
+    "amazonmusic",
+    "youtubemusic",
+    "ytmusic",
+    "soundcloud",
+    "plexamp",
+];
 fn default_gap() -> i32 {
     8
 }
@@ -62,6 +90,8 @@ impl Default for Settings {
             eq_mid: 0.0,
             eq_treble: 0.0,
             viz_style: 0,
+            prefer_music_apps: true,
+            music_apps: default_music_apps(),
         }
     }
 }
