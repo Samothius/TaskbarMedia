@@ -118,16 +118,17 @@ impl App {
             return;
         }
         let (c, l) = render_mixer(&view, self.mix_hover, self.mix_drag);
-        // Anchor: over the pill when it is on screen, else over the tray icon the user clicked.
+        // Anchor over the tray icon the user clicked (or the pill's speaker button, which is
+        // under the cursor too) so the mixer always opens on the monitor of the click.
         let cpos = cursor_pos();
-        let bar = if self.visible { self.active_bar() } else { self.pick_bar(Some(cpos)).or_else(|| self.active_bar()) };
+        let bar = self.pick_bar(Some(cpos)).or_else(|| self.active_bar());
         let mon = bar
             .as_ref()
             .map(|b| b.monitor)
             .or_else(|| monitors().into_iter().next().map(|(_, r)| r))
             .unwrap_or(RECT { left: 0, top: 0, right: 0, bottom: 0 });
         let bar_top = bar.as_ref().map(|b| b.bar.top).unwrap_or(mon.bottom);
-        let center = if self.visible { self.pos.0 + self.canvas.w / 2 } else { cpos.x };
+        let center = cpos.x;
         let x = (center - c.w / 2).clamp(mon.left + 4, (mon.right - c.w - 4).max(mon.left + 4));
         let gap = (8.0 * c.s).round() as i32;
         let mut y = bar_top - c.h - gap;

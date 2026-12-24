@@ -66,9 +66,11 @@ z-order fix.
   fullscreen window, found via `covered_monitor()`), so the pill stays reachable on the second
   screen. With no second monitor `alt_bar()` is `None`, the pill hides, and the tray icon is the
   way in: left click = volume mixer flyout, right click = context menu (previously both opened
-  the menu). The mixer anchors over the tray cursor when the pill is hidden. The user's chosen
+  the menu). The mixer anchors under the **cursor** (`pick_bar(Some(cursor))`, centre = cursor.x)
+  so a click on the main monitor's tray icon opens the panel on that monitor, not on whichever
+  monitor the pill happens to be docked to. The user's chosen
   monitor setting is never overwritten by the fallback. All `pick_bar(None)` docking lookups were
-  switched to `active_bar()`; `lifted_position()` sits flush on the bar edge (no fixed gap).
+  switched to `active_bar()`.
 - **The pill cannot sit on the taskbar while Start is open — the taskbar leaves our z-band.**
   `TBM_DIAG` trace: with Start open over a fullscreen game, `fullscreen_active` was false and the
   pill was shown (`ownVis=true`) yet `WindowFromPoint` at its centre returned
@@ -76,11 +78,10 @@ z-order fix.
   `WS_EX_TOPMOST`) and still lost: from Windows 8 on, the taskbar/Start menu live in the shell
   z-order band `ZBID_IMMERSIVE_MOGO`, above the whole desktop band (normal + topmost). Only
   explorer (or a DLL injected into it / UIAccess) can set that band — no Store app can.
-  Fix: when the pill's docked spot is covered by `Shell_TrayWnd`, it rides **just above the bar**
-  (`lifted` state, `lifted_position()` = docked x, `bar.top − h − 4 px`) and drops back onto the
-  bar once the foreground is no longer shell UI. Checked every 90 ms tick; measured 97 ms from
-  Start opening to the pill lifting. The lift is honoured by `place()` so redraws/visualizer
-  frames stay above the bar while Start is open.
+  **Tried and rejected (user, 24 Dec): riding above the bar looks wrong.** A `lifted` state put
+  the pill just above the bar; the user disliked it and asked for the pill to stay behind the
+  bar. Final behaviour: `zorder_guard` ignores `Shell_TrayWnd` as the covering window, so the pill
+  stays docked behind the taskbar on its own monitor while Start is open (`lifted` state removed).
 - **Pressing Win over a fullscreen game still hid the pill.** The Start-menu fix above covered
   the "no taskbar" half, but the fullscreen rule has a second half: the taskbar-buried probe
   (`WindowFromPoint` on the bar) still saw the *game* at the taskbar points while Start was in the

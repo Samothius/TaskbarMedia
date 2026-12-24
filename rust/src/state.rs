@@ -38,10 +38,6 @@ pub struct App {
     pub press_button: i32,
     pub fullscreen: bool,
     pub visible: bool,
-    /// The docked spot is covered by the taskbar itself (Start open: the taskbar sits in the
-    /// shell's z-order band, above any third-party topmost window), so the pill rides just
-    /// above the bar until Start closes.
-    pub lifted: bool,
     pub suppressed: bool,
     pub idle_hidden: bool,
     pub tick: u32,
@@ -105,7 +101,6 @@ impl App {
             press_button: -1,
             fullscreen: false,
             visible: false,
-            lifted: false,
             suppressed: false,
             idle_hidden: false,
             tick: 0,
@@ -196,28 +191,11 @@ impl App {
         self.place();
     }
 
-    /// Presents the pill at its docked position (or just above the taskbar while lifted).
+    /// Presents the pill at its docked position.
     pub fn place(&mut self) {
-        let (x, y) = if self.lifted { self.lifted_position() } else { self.dock_position() };
+        let (x, y) = self.dock_position();
         self.pos = (x, y);
         present(self.hwnd, &self.canvas, x, y);
-    }
-
-    /// Same x as the docked spot, sitting flush on the edge of the taskbar strip facing the
-    /// desktop (rides above the bar while the shell's own z-band keeps the bar on top).
-    pub fn lifted_position(&self) -> (i32, i32) {
-        let (x, y) = self.dock_position();
-        match self.active_bar() {
-            Some(b) => {
-                let horizontal = b.bar.right - b.bar.left >= b.bar.bottom - b.bar.top;
-                if horizontal {
-                    (x, (b.bar.top - self.canvas.h).max(b.monitor.top))
-                } else {
-                    ((b.bar.left - self.canvas.w).max(b.monitor.left), y)
-                }
-            }
-            None => (x, y),
-        }
     }
 
     pub fn dock_position(&self) -> (i32, i32) {

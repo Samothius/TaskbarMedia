@@ -246,6 +246,7 @@ pub fn shell_tray_hwnd() -> HWND {
 
 /// True while the user has Start / Search / shell flyouts open (the taskbar is then in the
 /// shell's own z-order band, above every third-party topmost window).
+#[allow(dead_code)]
 pub fn shell_ui_open() -> bool {
     unsafe {
         let fg = GetForegroundWindow();
@@ -353,11 +354,10 @@ pub fn diag_state(own: HWND, fs: bool) -> String {
         }
         let own_vis = IsWindowVisible(own).as_bool();
         format!(
-            "fs={} vis={} ownVis={} lifted={} pos={},{} fg={}:{}({}) [{},{}-{},{}] tbVis={} tbEnum={} tb=[{},{}-{},{}] under={}:{} above=[{}]",
+            "fs={} vis={} ownVis={} pos={},{} fg={}:{}({}) [{},{}-{},{}] tbVis={} tbEnum={} tb=[{},{}-{},{}] under={}:{} above=[{}]",
             fs,
             crate::app().visible,
             own_vis,
-            crate::app().lifted,
             pr.left,
             pr.top,
             class_name(fg),
