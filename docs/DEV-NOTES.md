@@ -68,7 +68,10 @@ z-order fix.
   way in: left click = volume mixer flyout, right click = context menu (previously both opened
   the menu). The mixer anchors under the **cursor** (`pick_bar(Some(cursor))`, centre = cursor.x)
   so a click on the main monitor's tray icon opens the panel on that monitor, not on whichever
-  monitor the pill happens to be docked to. The user's chosen
+  monitor the pill happens to be docked to. **The anchor is frozen at open time**
+  (`flyout_anchor`, set in `show_flyout`): re-reading `cursor_pos()` in `redraw_mixer` made the
+  panel chase the mouse on every hover/poll redraw ("it follows my cursor until I click").
+  The user's chosen
   monitor setting is never overwritten by the fallback. All `pick_bar(None)` docking lookups were
   switched to `active_bar()`.
 - **The pill cannot sit on the taskbar while Start is open — the taskbar leaves our z-band.**

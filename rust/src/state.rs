@@ -47,6 +47,9 @@ pub struct App {
     pub flyout: HWND,
     pub flyout_visible: bool,
     pub flyout_pos: (i32, i32),
+    /// Screen point the mixer was opened at (tray icon / pill speaker button); frozen while the
+    /// panel is open so redraws do not chase the cursor.
+    pub flyout_anchor: Option<POINT>,
     pub hover_mute: bool,
 
     pub mixer: Mixer,
@@ -108,6 +111,7 @@ impl App {
             flyout: HWND::default(),
             flyout_visible: false,
             flyout_pos: (0, 0),
+            flyout_anchor: None,
             hover_mute: false,
             mixer: Mixer::new(),
             eq: Eq::new(0.0, 0.0, 0.0),

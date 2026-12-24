@@ -100,6 +100,9 @@ impl App {
         self.mix_scroll = 0;
         self.mix_drag = None;
         self.mix_hover = None;
+        // Freeze the anchor at the click point: redraws while the panel is open (hover, audio
+        // polling, slider drags) must not re-read the cursor or the panel follows the mouse.
+        self.flyout_anchor = Some(cursor_pos());
         self.flyout_visible = true;
         self.menu_visible = false;
         self.popup_opened_at = crate::now_ms();
@@ -118,9 +121,9 @@ impl App {
             return;
         }
         let (c, l) = render_mixer(&view, self.mix_hover, self.mix_drag);
-        // Anchor over the tray icon the user clicked (or the pill's speaker button, which is
-        // under the cursor too) so the mixer always opens on the monitor of the click.
-        let cpos = cursor_pos();
+        // Anchor: the point the panel was opened at (tray icon / pill speaker button), frozen
+        // while the panel stays open so hover and slider moves do not drag it along.
+        let cpos = self.flyout_anchor.unwrap_or_else(cursor_pos);
         let bar = self.pick_bar(Some(cpos)).or_else(|| self.active_bar());
         let mon = bar
             .as_ref()
