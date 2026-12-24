@@ -130,6 +130,11 @@ z-order fix.
     `settings.save()` moved to `finish_mixer_drag` (was one file write per mousemove).
   - `src/bin/bench.rs` measures a panel render (`cold`, `warm(opacity change)`, `warm(same)`) —
     run it after touching any drawing code.
+- **Downsample exactly once.** `render_mixer` supersamples + downsamples internally (`SS`), so
+  `redraw_mixer` only sets `set_scale(real * SS)`. Leaving the old `c.downsample(SS)` in place
+  after the refactor rendered the whole flyout at 1/3 size (117x157) — caught only by printing the
+  flyout window rect. `bench` now asserts the expected output width and the `mix redraw` diag line
+  logs `WxH`; check the rect after any refactor of the render path.
 - **Opacity must not be applied by two stacked alpha fills.** The outer border + inner fill both
   drawn with `Col::argb(opacity*255, …)` composite to `1-(1-o)²` (40 % → 64 %), which made the
   slider feel dead. Draw the panel opaque, then scale bg alpha once (the content layer stays
