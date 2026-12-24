@@ -41,7 +41,17 @@ pub struct Settings {
     /// Lowercase substrings matched against the session's app id (e.g. "spotify").
     #[serde(rename = "MusicApps", default = "default_music_apps")]
     pub music_apps: Vec<String>,
+    /// Mixer panel background opacity in percent (100 = opaque).
+    #[serde(rename = "MixerOpacity", default = "default_mixer_opacity")]
+    pub mixer_opacity: i32,
 }
+
+fn default_mixer_opacity() -> i32 {
+    100
+}
+
+/// Opacity steps cycled from the context menu.
+pub const OPACITY_STEPS: [i32; 4] = [100, 90, 80, 70];
 
 fn default_true() -> bool {
     true
@@ -92,6 +102,7 @@ impl Default for Settings {
             viz_style: 0,
             prefer_music_apps: true,
             music_apps: default_music_apps(),
+            mixer_opacity: 100,
         }
     }
 }

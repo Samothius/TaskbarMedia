@@ -138,6 +138,35 @@ impl Canvas {
         self.px[i] = (a << 24) | (r << 16) | (g << 8) | b;
     }
 
+    /// Box-downsamples by an integer factor (premultiplied average). Supersampled rendering:
+    /// draw at `scale() * f` into a normal canvas, then collapse it back to physical pixels.
+    pub fn downsample(&self, f: i32) -> Canvas {
+        let f = f.max(1);
+        let w = (self.w / f).max(1);
+        let h = (self.h / f).max(1);
+        let mut px = vec![0u32; (w * h) as usize];
+        let inv = 1.0 / (f * f) as f32;
+        for y in 0..h {
+            for x in 0..w {
+                let (mut a, mut r, mut g, mut b) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+                for dy in 0..f {
+                    let sy = (y * f + dy).min(self.h - 1);
+                    for dx in 0..f {
+                        let sx = (x * f + dx).min(self.w - 1);
+                        let p = self.px[(sy * self.w + sx) as usize];
+                        a += ((p >> 24) & 0xFF) as f32;
+                        r += ((p >> 16) & 0xFF) as f32;
+                        g += ((p >> 8) & 0xFF) as f32;
+                        b += (p & 0xFF) as f32;
+                    }
+                }
+                let q = |v: f32| ((v * inv).min(255.0)).round() as u32;
+                px[(y * w + x) as usize] = (q(a) << 24) | (q(r) << 16) | (q(g) << 8) | q(b);
+            }
+        }
+        Canvas { w, h, px, s: self.s / f as f32 }
+    }
+
     pub fn fill_rect(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, col: Col) {
         let s = self.s;
         let x0 = (x0 as f32 * s).round() as i32;

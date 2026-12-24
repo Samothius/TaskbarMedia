@@ -313,7 +313,7 @@ pub fn fullscreen_active(own: HWND) -> bool {
 }
 
 /// One-line snapshot of everything the visibility decision depends on, for `TBM_DIAG`.
-pub fn diag_state(own: HWND, fs: bool) -> String {
+pub fn diag_state(own: HWND, fs: bool, vis: bool) -> String {
     unsafe {
         let fg = GetForegroundWindow();
         let mut fpid = 0u32;
@@ -356,7 +356,7 @@ pub fn diag_state(own: HWND, fs: bool) -> String {
         format!(
             "fs={} vis={} ownVis={} pos={},{} fg={}:{}({}) [{},{}-{},{}] tbVis={} tbEnum={} tb=[{},{}-{},{}] under={}:{} above=[{}]",
             fs,
-            crate::app().visible,
+            vis,
             own_vis,
             pr.left,
             pr.top,

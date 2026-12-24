@@ -154,7 +154,14 @@ fn main() {
         eq: [4.5, 0.0, -3.0],
         scroll: 0,
     };
-    let (panel, l) = ui_mixer::render_mixer(&view, Some(ui_mixer::Hit::AppMute(1)), Some(ui_mixer::Hit::AppTrack(0)));
+    // Supersampled like the real panel (redraw_mixer): render at 3x, box-downsample.
+    let op = std::env::var("TBM_OP").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(1.0);
+    set_scale(3.0);
+    let (panel_hi, l) = ui_mixer::render_mixer(&view, Some(ui_mixer::Hit::AppMute(1)), Some(ui_mixer::Hit::AppTrack(0)), op);
+    set_scale(1.0);
+    let panel = panel_hi.downsample(3);
+    let (panel_ref, _) = ui_mixer::render_mixer(&view, Some(ui_mixer::Hit::AppMute(1)), Some(ui_mixer::Hit::AppTrack(0)), op);
+    println!("panel_hi {}x{} panel {}x{} panel_ref {}x{}", panel_hi.w, panel_hi.h, panel.w, panel.h, panel_ref.w, panel_ref.h);
     println!("panel {}x{} height={}", panel.w, panel.h, l.height);
 
     let view2 = ui_mixer::MixerView {
@@ -169,7 +176,7 @@ fn main() {
         eq: [0.0, 0.0, 0.0],
         scroll: 0,
     };
-    let (panel2, _) = ui_mixer::render_mixer(&view2, Some(ui_mixer::Hit::Default), None);
+    let (panel2, _) = ui_mixer::render_mixer(&view2, Some(ui_mixer::Hit::Default), None, 1.0);
 
     let view3 = ui_mixer::MixerView {
         device_name: "Truthear Gate".into(),
@@ -183,7 +190,7 @@ fn main() {
         eq: [0.0, 0.0, 0.0],
         scroll: 0,
     };
-    let (panel3, _) = ui_mixer::render_mixer(&view3, None, None);
+    let (panel3, _) = ui_mixer::render_mixer(&view3, None, None, 1.0);
 
     // ---- menu ----
     let rows = vec![

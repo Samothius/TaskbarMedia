@@ -48,6 +48,7 @@ pub fn menu_rows(settings: &crate::config::Settings) -> Vec<MenuRow> {
         MenuRow::item("Show visualizer", Some(settings.show_viz)),
         MenuRow::item("Hide when nothing is playing", Some(settings.hide_when_idle)),
         MenuRow::item("Prefer music apps", Some(settings.prefer_music_apps)),
+        MenuRow::item(&format!("Mixer opacity: {}%", settings.mixer_opacity), None),
         MenuRow::item("Start with Windows", Some(crate::config::autostart_enabled())),
         MenuRow::sep(),
         MenuRow::item("Reset position", None),

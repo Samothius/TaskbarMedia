@@ -254,13 +254,15 @@ fn text_right(c: &mut Canvas, text: &str, font: &str, px: f32, right: i32, cy: i
     c.draw_mask(&m, right - m.w, cy - m.h / 2, col);
 }
 
-pub fn render_mixer(view: &MixerView, hover: Option<Hit>, drag: Option<Hit>) -> (Canvas, MixerLayout) {
+pub fn render_mixer(view: &MixerView, hover: Option<Hit>, drag: Option<Hit>, opacity: f32) -> (Canvas, MixerLayout) {
     let l = mixer_layout(view);
     let mut c = Canvas::new(PANEL_W, l.height);
     let w = PANEL_W as f32;
     let h = l.height as f32;
-    c.fill_round_rect(0.5, 0.5, w - 0.5, h - 0.5, 8.5, Col::rgb(58, 62, 66));
-    c.fill_round_rect(1.5, 1.5, w - 1.5, h - 1.5, 7.5, Col::rgb(21, 22, 24));
+    // Background only: text, bars and buttons stay opaque on top of the translucent panel.
+    let a = (255.0 * opacity.clamp(0.30, 1.0)).round() as u8;
+    c.fill_round_rect(0.5, 0.5, w - 0.5, h - 0.5, 8.5, Col::argb(a, 58, 62, 66));
+    c.fill_round_rect(1.5, 1.5, w - 1.5, h - 1.5, 7.5, Col::argb(a, 21, 22, 24));
 
     // ---- header -------------------------------------------------------------
     draw_icon(&mut c, "mixer", PAD, 8, 14, COL_ACCENT);

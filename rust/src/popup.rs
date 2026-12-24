@@ -115,12 +115,24 @@ impl App {
     }
 
     pub fn redraw_mixer(&mut self, force: bool) {
-        let view = self.build_view();
+        let (view, c, l) = {
+            let view = self.build_view();
+            let sig = view_signature(&view, self.mix_scroll);
+            if !force && sig == self.mix_sig && self.mix_layout.is_some() {
+                return;
+            }
+            let op = self.settings.mixer_opacity.clamp(30, 100) as f32 / 100.0;
+            // Supersample the panel 3x and box-downsample: GDI text, 1 px separators, slider
+            // tracks and pixel icons come out smooth instead of stair-stepped / hinting-rough.
+            const SS: i32 = 3;
+            let real = crate::render::scale();
+            crate::render::set_scale(real * SS as f32);
+            let (c, l) = render_mixer(&view, self.mix_hover, self.mix_drag, op);
+            crate::render::set_scale(real);
+            let c = c.downsample(SS);
+            (view, c, l)
+        };
         let sig = view_signature(&view, self.mix_scroll);
-        if !force && sig == self.mix_sig && self.mix_layout.is_some() {
-            return;
-        }
-        let (c, l) = render_mixer(&view, self.mix_hover, self.mix_drag);
         // Anchor: the point the panel was opened at (tray icon / pill speaker button), frozen
         // while the panel stays open so hover and slider moves do not drag it along.
         let cpos = self.flyout_anchor.unwrap_or_else(cursor_pos);
