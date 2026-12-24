@@ -254,6 +254,44 @@ impl App {
     }
 
     pub fn on_flyout_wheel(&mut self, delta: i32) {
+        if delta == 0 {
+            return;
+        }
+        let steps = delta as f32 / 120.0;
+        const VOL_STEP: f32 = 0.02; // 2 % per notch
+        let scale = crate::render::scale();
+        let cpos = crate::win::cursor_pos();
+        let y = ((cpos.y - self.flyout_pos.1) as f32 / scale).round() as i32;
+        let (master_cy, master_vol, apps_y, shown): (i32, f32, i32, Vec<usize>) = match (&self.mix_layout, &self.mix_view) {
+            (Some(l), Some(v)) => (
+                l.master_track.2,
+                v.master_volume,
+                l.apps_y,
+                l.shown.clone(),
+            ),
+            _ => return,
+        };
+        // Wheel over the master row: master volume. Over an app row: that app's volume.
+        if (y - master_cy).abs() <= 15 {
+            self.mixer.set_master_volume((master_vol + steps * VOL_STEP).clamp(0.0, 1.0));
+            self.redraw_mixer(false);
+            return;
+        }
+        for (row, app_idx) in shown.iter().enumerate() {
+            let cy = apps_y + row as i32 * crate::ui_mixer::APP_ROW + crate::ui_mixer::APP_ROW / 2;
+            if (y - cy).abs() <= crate::ui_mixer::APP_ROW / 2 {
+                let cur = self
+                    .mix_view
+                    .as_ref()
+                    .and_then(|v| v.apps.get(*app_idx))
+                    .map(|a| a.volume)
+                    .unwrap_or(0.0);
+                self.mixer.set_app_volume(*app_idx, (cur + steps * VOL_STEP).clamp(0.0, 1.0));
+                self.redraw_mixer(false);
+                return;
+            }
+        }
+        // Anywhere else: scroll the app list, as before.
         let view = self.build_view();
         let total = view.apps.len();
         if total <= MAX_APPS {

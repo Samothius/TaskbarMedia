@@ -60,6 +60,14 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
             // master endpoint when no media session exists) by 5 % per notch.
             let info = hook_struct(lparam);
             let a = app();
+            // Mixer open: wheel over the panel drives volume (master / per-app rows). Done in
+            // the hook so it works even when the system does not route wheel input to
+            // inactive windows.
+            if a.flyout_visible && point_in(info.pt, a.mixer_rect()) {
+                let delta = ((info.mouseData >> 16) & 0xFFFF) as i16 as i32;
+                a.on_flyout_wheel(delta);
+                return LRESULT(1);
+            }
             if a.hover == 3 && a.visible && a.layout.has_volume {
                 let b = a.layout.buttons[3];
                 let s = crate::render::scale();
