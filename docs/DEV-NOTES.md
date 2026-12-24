@@ -102,11 +102,13 @@ z-order fix.
   restores the real scale, then `Canvas::downsample(3)` box-averages premultiplied pixels back to
   physical size. Costs nothing at runtime: the mixer re-renders only on state change (signature
   cache), and the 3x canvas is ~1 MB.
-- **Mixer opacity (background only).** `MixerOpacity` setting (percent, default 100) cycles from
-  the context menu row "Mixer opacity: N%" through 100 → 90 → 80 → 70. Only the two panel
-  background fills get `Col::argb(a, …)`; text, sliders, hover highlights and icons stay opaque,
-  so the panel lets the desktop show through without becoming hard to read. The menu row indices
-  after "Prefer music apps" shifted by one (Start with Windows 6, Reset 8, Hide 9, Exit 11).
+- **Mixer opacity (background only), slider in the panel.** `MixerOpacity` setting (percent,
+  default 100, range 40..100) is edited by a "Panel opacity" row at the bottom of the mixer
+  (`Hit::OpacityTrack`, drag or wheel ±5 %, `OP_MIN = 0.40`). The context-menu cycling row was
+  dropped (menu indices are back to Start with Windows 5 / Reset 7 / Hide 8 / Exit 10).
+  Only the two panel background fills get `Col::argb(a, …)`; text, sliders, hover highlights
+  and icons stay opaque, so the panel lets the desktop show through without becoming hard to
+  read. The slider fraction maps 40 %→0 and 100 %→1, so the thumb sits left of centre at 60 %.
 - **Mixer wheel volume.** While the mixer is open the low-level mouse hook routes wheel notches
   over the panel to `on_flyout_wheel`: master row → master volume, app row → that app's volume
   (2 % per notch, unmutes on raise), elsewhere → app-list scroll (unchanged). Doing it in the

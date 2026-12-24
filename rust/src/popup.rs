@@ -78,6 +78,7 @@ impl App {
             eq_available: self.eq.available && !self.eq.failed,
             eq: self.eq.gains(),
             scroll: self.mix_scroll,
+            opacity: self.settings.mixer_opacity.clamp(40, 100) as f32 / 100.0,
         }
     }
 
@@ -121,7 +122,7 @@ impl App {
             if !force && sig == self.mix_sig && self.mix_layout.is_some() {
                 return;
             }
-            let op = self.settings.mixer_opacity.clamp(30, 100) as f32 / 100.0;
+            let op = self.settings.mixer_opacity.clamp(40, 100) as f32 / 100.0;
             // Supersample the panel 3x and box-downsample: GDI text, 1 px separators, slider
             // tracks and pixel icons come out smooth instead of stair-stepped / hinting-rough.
             const SS: i32 = 3;
@@ -210,6 +211,10 @@ impl App {
                 self.mix_drag = Some(Hit::EqTrack(i));
                 self.drag_eq(i, x);
             }
+            Some(Hit::OpacityTrack) => {
+                self.mix_drag = Some(Hit::OpacityTrack);
+                self.drag_opacity(x);
+            }
             Some(Hit::EqReset) => {
                 self.eq.reset();
                 self.eq.apply();
@@ -227,6 +232,7 @@ impl App {
                     Hit::MasterTrack => self.drag_master(x),
                     Hit::AppTrack(i) => self.drag_app(i, x),
                     Hit::EqTrack(i) => self.drag_eq(i, x),
+                    Hit::OpacityTrack => self.drag_opacity(x),
                     _ => {}
                 }
                 return;
@@ -283,6 +289,19 @@ impl App {
             ),
             _ => return,
         };
+        // Wheel over the opacity row: adjust panel opacity by 5 % per notch.
+        if let Some(l) = self.mix_layout.as_ref() {
+            let ocy = l.opacity_track.2;
+            if (y - ocy).abs() <= 15 {
+                let pct = (self.settings.mixer_opacity as f32 + steps * 5.0).round().clamp(40.0, 100.0) as i32;
+                if pct != self.settings.mixer_opacity {
+                    self.settings.mixer_opacity = pct;
+                    self.settings.save();
+                    self.redraw_mixer(false);
+                }
+                return;
+            }
+        }
         // Wheel over the master row: master volume. Over an app row: that app's volume.
         if (y - master_cy).abs() <= 15 {
             self.mixer.set_master_volume((master_vol + steps * VOL_STEP).clamp(0.0, 1.0));
@@ -342,6 +361,19 @@ impl App {
         }
         self.eq.set(i, db);
         self.redraw_mixer(false);
+    }
+
+    /// Opacity slider: 40 % .. 100 % of the panel background.
+    fn drag_opacity(&mut self, x: i32) {
+        let Some(t) = self.mix_layout.as_ref().map(|l| l.opacity_track) else { return };
+        let frac = slider_frac(x, t.0, t.1);
+        let v = crate::ui_mixer::OP_MIN + frac * (1.0 - crate::ui_mixer::OP_MIN);
+        let pct = (v * 100.0).round().clamp(40.0, 100.0) as i32;
+        if pct != self.settings.mixer_opacity {
+            self.settings.mixer_opacity = pct;
+            self.settings.save();
+            self.redraw_mixer(false);
+        }
     }
 
     fn save_eq(&mut self) {

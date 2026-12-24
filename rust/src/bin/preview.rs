@@ -153,6 +153,7 @@ fn main() {
         eq_available: true,
         eq: [4.5, 0.0, -3.0],
         scroll: 0,
+        opacity: std::env::var("TBM_OP").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(1.0),
     };
     // Supersampled like the real panel (redraw_mixer): render at 3x, box-downsample.
     let op = std::env::var("TBM_OP").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(1.0);
@@ -175,6 +176,7 @@ fn main() {
         eq_available: true,
         eq: [0.0, 0.0, 0.0],
         scroll: 0,
+        opacity: 1.0,
     };
     let (panel2, _) = ui_mixer::render_mixer(&view2, Some(ui_mixer::Hit::Default), None, 1.0);
 
@@ -189,6 +191,7 @@ fn main() {
         eq_available: false,
         eq: [0.0, 0.0, 0.0],
         scroll: 0,
+        opacity: 1.0,
     };
     let (panel3, _) = ui_mixer::render_mixer(&view3, None, None, 1.0);
 

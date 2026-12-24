@@ -280,20 +280,9 @@ pub fn menu_action(index: usize) {
             a.tick_media();
         }
         5 => {
-            // "Mixer opacity: N%" cycles through the steps (100 → 90 → 80 → 70 → 100).
-            let steps = crate::config::OPACITY_STEPS;
-            let cur = a.settings.mixer_opacity;
-            let i = steps.iter().position(|v| *v == cur).unwrap_or(0);
-            a.settings.mixer_opacity = steps[(i + 1) % steps.len()];
-            a.settings.save();
-            if a.flyout_visible {
-                a.redraw_mixer(true);
-            }
-        }
-        6 => {
             crate::config::set_autostart(!crate::config::autostart_enabled());
         }
-        8 => {
+        7 => {
             a.settings.offset_px = 0;
             a.settings.target_monitor_left = i32::MIN;
             a.settings.target_monitor_device = String::new();
@@ -302,11 +291,11 @@ pub fn menu_action(index: usize) {
             a.sync_visibility();
             a.redraw();
         }
-        9 => {
+        8 => {
             a.suppressed = !a.suppressed;
             a.sync_visibility();
         }
-        11 => {
+        10 => {
             a.shutdown();
         }
         _ => {}

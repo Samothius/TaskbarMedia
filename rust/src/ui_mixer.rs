@@ -14,6 +14,9 @@ pub const APP_ROW: i32 = 34;
 const EQ_LABEL_H: i32 = 22;
 const EQ_COL_H: i32 = 34;
 const BOTTOM: i32 = 8;
+const OP_ROW: i32 = 30;
+/// Lowest panel opacity the slider can reach (40 % keeps text readable on bright wallpapers).
+pub const OP_MIN: f32 = 0.40;
 pub const MAX_APPS: usize = 9;
 
 const TRACK_H: f32 = 4.0;
@@ -40,6 +43,7 @@ pub enum Hit {
     AppMute(usize),
     EqTrack(usize),
     EqReset,
+    OpacityTrack,
 }
 
 #[derive(Clone)]
@@ -61,6 +65,8 @@ pub struct MixerView {
     pub eq_available: bool,
     pub eq: [f32; 3],
     pub scroll: usize,
+    /// Panel background opacity, 0.3..=1.0.
+    pub opacity: f32,
 }
 
 pub struct MixerLayout {
@@ -76,6 +82,7 @@ pub struct MixerLayout {
     pub app_mute_x: i32,
     pub eq_tracks: [(i32, i32, i32); 3],
     pub eq_reset: (i32, i32, i32, i32),
+    pub opacity_track: (i32, i32, i32),
     pub shown: Vec<usize>,
     pub has_more: bool,
 }
@@ -107,7 +114,8 @@ pub fn mixer_layout(view: &MixerView) -> MixerLayout {
     let sep2 = apps_top + apps_h;
     let eq_top = sep2 + SEP;
     let eq_h = if view.eq_available { EQ_LABEL_H + EQ_COL_H } else { EQ_LABEL_H };
-    let height = eq_top + eq_h + BOTTOM;
+    let op_top = eq_top + eq_h + SEP;
+    let height = op_top + OP_ROW + BOTTOM;
 
     // header right side
     let next = (PANEL_W - 28, dev_top + 3, 22, 26);
@@ -133,6 +141,7 @@ pub fn mixer_layout(view: &MixerView) -> MixerLayout {
         *t = (cx + 6, cx + col_w - 6, eq_track_y);
     }
     let eq_reset = (PANEL_W - PAD - 44, eq_label_top + 2, 44, 18);
+    let opacity_track = (120, 300, op_top + OP_ROW / 2);
 
     MixerLayout {
         height,
@@ -147,6 +156,7 @@ pub fn mixer_layout(view: &MixerView) -> MixerLayout {
         app_mute_x,
         eq_tracks,
         eq_reset,
+        opacity_track,
         shown,
         has_more,
     }
@@ -182,6 +192,9 @@ pub fn hit_test(l: &MixerLayout, view: &MixerView, x: i32, y: i32) -> Option<Hit
                 return Some(Hit::AppMute(*app_idx));
             }
         }
+    }
+    if (l.opacity_track.0 - 4..=l.opacity_track.1 + 4).contains(&x) && (y - l.opacity_track.2).abs() <= 11 {
+        return Some(Hit::OpacityTrack);
     }
     if view.eq_available {
         for (i, t) in l.eq_tracks.iter().enumerate() {
@@ -413,6 +426,17 @@ pub fn render_mixer(view: &MixerView, hover: Option<Hit>, drag: Option<Hit>, opa
         }
     }
 
+    // ---- panel opacity -------------------------------------------------------
+    let sep3_y = l.opacity_track.2 - OP_ROW / 2 - SEP / 2;
+    c.fill_rect(PAD, sep3_y, PANEL_W - PAD, sep3_y + 1, Col::rgb(44, 47, 50));
+    let ocy = l.opacity_track.2;
+    let olab = text_mask("Panel opacity", FONT_UI, 11.0, false);
+    c.draw_mask(&olab, PAD, ocy - olab.h / 2, COL_MUTED);
+    let ofrac = ((view.opacity - OP_MIN) / (1.0 - OP_MIN)).clamp(0.0, 1.0);
+    h_slider(&mut c, l.opacity_track.0, l.opacity_track.1, ocy, ofrac, drag == Some(Hit::OpacityTrack), false);
+    let opct = format!("{}%", (view.opacity * 100.0).round() as i32);
+    text_right(&mut c, &opct, FONT_UI, 11.0, PANEL_W - PAD, ocy, Col::rgb(190, 201, 205));
+
     (c, l)
 }
 
@@ -439,6 +463,7 @@ pub fn view_signature(view: &MixerView, scroll: usize) -> u64 {
     for g in view.eq {
         fnv(&mut h, ((g + 12.0) * 10.0).round() as u64);
     }
+    fnv(&mut h, (view.opacity * 100.0).round() as u64);
     fnv(&mut h, scroll as u64);
     fnv(&mut h, view.apps.len() as u64);
     for a in &view.apps {

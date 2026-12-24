@@ -50,9 +50,6 @@ fn default_mixer_opacity() -> i32 {
     100
 }
 
-/// Opacity steps cycled from the context menu.
-pub const OPACITY_STEPS: [i32; 4] = [100, 90, 80, 70];
-
 fn default_true() -> bool {
     true
 }
