@@ -126,12 +126,12 @@ impl App {
             let op = self.settings.mixer_opacity.clamp(crate::ui_mixer::OP_MIN_PCT, 100) as f32 / 100.0;
             // Supersample the panel 3x and box-downsample: GDI text, 1 px separators, slider
             // tracks and pixel icons come out smooth instead of stair-stepped / hinting-rough.
-            const SS: i32 = 3;
+            // render_mixer does the supersample + downsample itself (SS in ui_mixer).
             let real = crate::render::scale();
-            crate::render::set_scale(real * SS as f32);
+            let ss = crate::ui_mixer::SS as f32;
+            crate::render::set_scale(real * ss);
             let (c, l) = render_mixer(&view, self.mix_hover, self.mix_drag, op);
             crate::render::set_scale(real);
-            let c = c.downsample(SS);
             (view, c, l)
         };
         let sig = view_signature(&view, self.mix_scroll);
@@ -159,7 +159,12 @@ impl App {
         self.mix_view = Some(view);
         self.mix_sig = sig;
         if std::env::var_os("TBM_DIAG").is_some() {
-            crate::win::diag(&format!("mix redraw {:.1} ms", t0.elapsed().as_secs_f64() * 1000.0));
+            crate::win::diag(&format!(
+                "mix redraw {:.1} ms {}x{}",
+                t0.elapsed().as_secs_f64() * 1000.0,
+                c.w,
+                c.h
+            ));
         }
     }
 

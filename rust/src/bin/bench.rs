@@ -50,6 +50,9 @@ fn main() {
         let _ = ui_mixer::render_mixer(&view, None, None, 0.72);
         let r3 = t3.elapsed();
         println!("scale={} out={}x{} cold={:?} warm(opacity change)={:?} warm(same)={:?}", ss, c.w, c.h, r, r2, r3);
+        // The panel must come back at PANEL_W logical px scaled by the render scale / SS.
+        let expect_w = ui_mixer::PANEL_W * ss / ui_mixer::SS;
+        assert_eq!(c.w, expect_w, "panel width at scale {} (got {}, want {})", ss, c.w, expect_w);
         set_scale(1.0);
     }
     // --- component costs at 3x ---
