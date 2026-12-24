@@ -25,3 +25,6 @@
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Dev preview output
+/rust/preview.png

@@ -18,15 +18,19 @@ Click the speaker button and a full audio mixer opens above it:
 • Output device switcher with friendly names and a "Set default" button
 • Master volume and mute for the selected device
 • Bass / Mid / Treble equalizer (±12 dB) powered by EqualizerAPO if it is installed
-• Mouse wheel over the speaker icon nudges the volume of the playing app
+• Mouse wheel over the speaker icon nudges the volume of the playing app, and over any slider in
+  the mixer it nudges that volume
+• Panel opacity slider (40–100 %) — tone down the mixer background, text stays sharp
 
 Four visualizer styles (Spectrum, Segments, Mirror, Wave) react to the actual audio mix in a
 cyan-to-pink gradient — click the visualizer to cycle between them.
 
 Why it stays out of the way:
-• The pill hides automatically over fullscreen games and videos
-• No window, no focus stealing, no tray clutter — just the pill and an optional tray icon
-• Tiny native app: about 2.5 MB of memory and 0% CPU when idle
+• Over a fullscreen game the pill tucks behind the taskbar — or moves to your second monitor's
+  taskbar if you have one — and comes back the moment you alt-tab out
+• Left-click the tray icon for the mixer, right-click for options
+• No window, no focus stealing — just the pill and a tray icon
+• Tiny native app: about 3 MB of memory, 0% CPU when idle, under 1 MB download
 • No account, no telemetry, no network access
 
 Works on Windows 10 (1809 and later) and Windows 11, on any taskbar: drag the pill along the bar or
@@ -42,22 +46,29 @@ playing in the foreground, so your play/pause button stays on the song.
 - Music apps stay on the pill while a video plays (Spotify, Apple Music and others)
 - Per-app audio mixer with icons, volume and mute
 - Output device switcher and Set default device
-- Master volume with mouse wheel support on the volume icon
+- Master volume with mouse wheel support on the volume icon and on every mixer slider
+- Panel opacity slider for the mixer
 - 3-band equalizer via EqualizerAPO (optional)
 - 4 switchable audio visualizers
-- Hides over fullscreen games and videos
+- Fullscreen-aware: hides behind the taskbar, or follows to your second monitor's taskbar
+- Tray icon: left click opens the mixer, right click opens options
 - Multi-monitor: drag to any taskbar, position is remembered
 - Start with Windows (opt-in)
-- No telemetry, no network access, ~2.5 MB memory
+- No telemetry, no network access, ~3 MB memory
 
-## What's new in this version (3.7.0)
-- New app icon: dark squircle with a soft top sheen and a cyan → azure → violet play badge; the tray
-  and taskbar icons now come from the app's own icon resource
-- Music apps stay on the pill: a playing Spotify / Apple Music / … wins over a video playing in the
-  background (right-click → "Prefer music apps" turns it off)
-- The pill stays visible while the Start menu is open (Windows 10 drops the primary taskbar from
-  window enumeration during Start)
-- The pill returns about 60 ms after alt-tabbing out of a fullscreen game (was up to 0.7 s)
+## What's new in this version (3.7.1)
+- Mixer gets a **Panel opacity** slider (40–100 %): fade the panel background so the desktop shows
+  through, while text and controls stay fully opaque
+- **Mouse wheel on the mixer**: scroll over the master row or any app row to nudge that volume by
+  2 % per notch; over the opacity row it changes opacity
+- **Crisper mixer**: text, sliders, separators and icons are now rendered supersampled and
+  downsampled, so they are smooth instead of stair-stepped
+- **Fullscreen games, handled better**: press the Windows key over a game and the pill is there; if
+  you have a second monitor the pill moves to that taskbar's monitor instead of hiding; the tray
+  icon now opens the mixer with a left click and the options menu with a right click (no second
+  monitor needed any more)
+- The pill no longer rides on top of the taskbar — it stays docked behind it while a game runs
+- The mixer stays where you clicked the tray icon (it used to follow the cursor)
 
 ## Keywords (max 7)
 volume mixer, taskbar, media controls, equalizer, audio, visualizer, now playing

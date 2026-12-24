@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:1920px; height:1080px; overflow:hidden;
+    font-family:'Segoe UI','Segoe UI Variable',sans-serif; background:#15171A; color:#F2F3F5; }
+  .stage { position:relative; width:1920px; height:1080px;
+    background:
+      radial-gradient(1100px 700px at 74% 40%, rgba(56,189,248,0.07), transparent 60%),
+      radial-gradient(900px 600px at 30% 70%, rgba(236,72,153,0.05), transparent 60%),
+      #15171A; }
+  .copy { position:absolute; left:112px; top:0; height:1080px; width:640px;
+    display:flex; flex-direction:column; justify-content:center; }
+  h1 { font-size:56px; font-weight:600; letter-spacing:-0.5px; line-height:1.12; }
+  .sub { margin-top:18px; font-size:23px; color:#9CA3AF; line-height:1.4; }
+  ul { margin-top:44px; list-style:none; }
+  li { display:flex; align-items:center; font-size:21px; color:#D7DAE0; margin-bottom:22px; }
+  .dot { width:9px; height:9px; border-radius:50%; margin-right:16px; flex:none;
+    background:linear-gradient(135deg,#22D3EE,#818CF8); box-shadow:0 0 10px rgba(34,211,238,0.5); }
+  .ui { position:absolute; filter:drop-shadow(0 22px 44px rgba(0,0,0,0.55)); }
+</style></head>
+<body>
+<div class="stage">
+  <div class="copy">
+    <h1>Right-click<br>for options</h1>
+    <div class="sub">Tune the pill to your taste —<br>it stays out of your way.</div>
+    <ul>
+      <li><span class="dot"></span>Show or hide the title, volume button, visualizer</li>
+      <li><span class="dot"></span>Hide the pill when nothing is playing</li>
+      <li><span class="dot"></span>Prefer music apps over videos</li>
+      <li><span class="dot"></span>Start with Windows</li>
+      <li><span class="dot"></span>Drag it to any monitor's taskbar</li>
+    </ul>
+  </div>
+  <img class="ui" style="right:280px; top:190px; height:700px;" src="../q-menu.png">
+</div>
+</body>
+</html>

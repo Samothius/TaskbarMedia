@@ -8,7 +8,7 @@ Everything needed for the submission lives in this folder:
 | `build-msix.ps1` | Stages `..\dist\TaskbarMedia.exe` + assets, packs with `makeappx`, optional dev signing. |
 | `build-tiles.ps1` | Regenerates every PNG in `Assets/` from `..\assets\app-icon.svg` (+ wordmark, `-Preview` contact sheet). |
 | `Assets/` | Store tiles, app-list icons, splash screen (generated from `app-icon.svg`). |
-| `Screenshots/` | Three 1920×1080 listing screenshots. |
+| `Screenshots/` | Four 1920×1080 listing screenshots. |
 | `STORE-LISTING.md` | Name, descriptions, features, "What's new", keywords, category, age rating answers. |
 
 ## Before the upload (one-time, needs the account owner)
@@ -41,11 +41,12 @@ cd store
 
 ## In Partner Center
 
-1. **Product management → Packages** → upload `store\out\TaskbarMedia_3.7.0.0_x64.msix` and wait for
+1. **Product management → Packages** → upload `store\out\TaskbarMedia_3.7.1.0_x64.msix` and wait for
    validation (should pass; if a field is flagged, fix the manifest and bump the version).
 2. **Pricing and availability** — "Free", markets as desired, no trial/ads.
 3. **Store listing** — copy from `STORE-LISTING.md`; upload `Screenshots/01-mixer.png` (primary),
-   `02-menu.png`, `03-visualizers.png`; images for the logo fields come from the package.
+   `02-menu.png`, `03-visualizers.png`, `04-tiny.png`; images for the logo fields come from the
+   package.
 4. **Properties** — Category: *Personalization* (alternative: *Utilities & tools*); age rating
    questionnaire: no to every content question → 3+; **Privacy policy** is not required when the app
    collects nothing, but the "Does the app access personal data" question must be answered "No"

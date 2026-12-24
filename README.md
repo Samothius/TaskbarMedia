@@ -15,23 +15,25 @@ system tray. One small native exe — no installer, no .NET, no background servi
   gradient bars with a soft glow. Click it to cycle four styles — Spectrum · Segments · Mirror ·
   Wave. Right-click to turn it off.
 - **Mixer panel** — click the speaker button: switch output device and set it as default, master
-  volume, and per-app volume/mute for every app that is playing.
+  volume, and per-app volume/mute for every app that is playing. **Mouse wheel over any slider**
+  nudges it, and a **panel opacity** slider lets the desktop show through the background.
 - **Equalizer** — Bass / Mid / Treble in the same panel, applied system-wide through
   [EqualizerAPO](https://sourceforge.net/projects/equalizerapo/) if it is installed.
 - **Mouse wheel** over the volume button changes the volume of the playing app.
 - **Multi-monitor** — drag the pill to another monitor's taskbar; it re-docks there. It never
   hops monitors on its own (games, alt-tab, hidden taskbars).
-- **Hides over fullscreen apps and games** and never steals focus; comes back the moment you
-  alt-tab out, and stays put while the Start menu is open.
-- **Tray icon** with settings: show title / volume button / visualizer, hide when idle, start with
-  Windows, reset position, exit.
+- **Fullscreen games** — the pill hides behind the taskbar on its own monitor (or moves to your
+  second monitor's taskbar if you have one), so it never covers the game and never steals focus.
+  It comes back the moment you alt-tab out, and stays visible while the Start menu is open.
+- **Tray icon** — left-click opens the mixer, right-click the options: show title / volume button /
+  visualizer, hide when idle, prefer music apps, start with Windows, reset position, exit.
 
 ## Install
 
 Grab `TaskbarMedia.exe` from [Releases](../../releases) (or build it, below) and double-click it.
 Settings are stored in `%APPDATA%\TaskbarMedia\settings.json`.
 
-Windows 10 1809+ / Windows 11, 64-bit. The exe is ~0.8 MB and idles at ~2.5 MB RAM, 0 % CPU.
+Windows 10 1809+ / Windows 11, 64-bit. The exe is ~0.9 MB and idles at ~3 MB RAM, 0 % CPU.
 
 ## Build
 

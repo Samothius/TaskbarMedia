@@ -39,6 +39,19 @@ fn fake_art(c1: [u8; 3], c2: [u8; 3]) -> ImageRgba {
     ImageRgba { w: 22, h: 22, px }
 }
 
+/// Real app icon from a PNG file (TBM_ICON_DIR), resized to 16 px like the small HICONs the
+/// mixer gets from ExtractIconEx in the real app. Used to composite store screenshots.
+fn icon_png(name: &str) -> Option<ImageRgba> {
+    let dir = std::env::var("TBM_ICON_DIR").ok()?;
+    let img = image::open(format!("{}/{}.png", dir, name)).ok()?.to_rgba8();
+    let small = image::imageops::resize(&img, 16, 16, image::imageops::FilterType::Lanczos3);
+    let mut px = Vec::with_capacity(256);
+    for p in small.pixels() {
+        px.push([p[0], p[1], p[2], p[3]]);
+    }
+    Some(ImageRgba { w: 16, h: 16, px })
+}
+
 fn app_icon(c: [u8; 3]) -> ImageRgba {
     let mut px = Vec::new();
     for y in 0..16 {
@@ -133,18 +146,29 @@ fn main() {
     println!("pill widths: {} {} {} {}", pill1.w, pill2.w, pill3.w, pill4.w);
 
     // ---- mixer panel ----
-    let apps = vec![
-        ui_mixer::MixerAppView { name: "Spotify".into(), icon: Some(app_icon([30, 215, 96])), volume: 0.75, muted: false },
-        ui_mixer::MixerAppView { name: "Steam".into(), icon: Some(app_icon([30, 60, 110])), volume: 0.5, muted: false },
-        ui_mixer::MixerAppView { name: "Microsoft Edge".into(), icon: Some(app_icon([40, 130, 190])), volume: 1.0, muted: false },
-        ui_mixer::MixerAppView { name: "Discord".into(), icon: Some(app_icon([88, 101, 242])), volume: 0.0, muted: true },
-        ui_mixer::MixerAppView { name: "System Sounds".into(), icon: None, volume: 0.8, muted: false },
-        ui_mixer::MixerAppView { name: "vlc".into(), icon: Some(app_icon([230, 130, 30])), volume: 1.0, muted: false },
-        ui_mixer::MixerAppView { name: "foobar2000".into(), icon: Some(app_icon([120, 120, 120])), volume: 0.3, muted: false },
-    ];
+    let apps = if std::env::var("TBM_ICON_DIR").is_ok() {
+        vec![
+            ui_mixer::MixerAppView { name: "Spotify".into(), icon: icon_png("spotify"), volume: 0.62, muted: false },
+            ui_mixer::MixerAppView { name: "Discord".into(), icon: icon_png("discord"), volume: 0.45, muted: false },
+            ui_mixer::MixerAppView { name: "Microsoft Edge".into(), icon: icon_png("edge"), volume: 1.0, muted: false },
+            ui_mixer::MixerAppView { name: "Steam".into(), icon: icon_png("steam"), volume: 0.58, muted: false },
+            ui_mixer::MixerAppView { name: "VLC media player".into(), icon: icon_png("vlc"), volume: 0.80, muted: false },
+            ui_mixer::MixerAppView { name: "System Sounds".into(), icon: None, volume: 0.0, muted: true },
+        ]
+    } else {
+        vec![
+            ui_mixer::MixerAppView { name: "Spotify".into(), icon: Some(app_icon([30, 215, 96])), volume: 0.75, muted: false },
+            ui_mixer::MixerAppView { name: "Steam".into(), icon: Some(app_icon([30, 60, 110])), volume: 0.5, muted: false },
+            ui_mixer::MixerAppView { name: "Microsoft Edge".into(), icon: Some(app_icon([40, 130, 190])), volume: 1.0, muted: false },
+            ui_mixer::MixerAppView { name: "Discord".into(), icon: Some(app_icon([88, 101, 242])), volume: 0.0, muted: true },
+            ui_mixer::MixerAppView { name: "System Sounds".into(), icon: None, volume: 0.8, muted: false },
+            ui_mixer::MixerAppView { name: "vlc".into(), icon: Some(app_icon([230, 130, 30])), volume: 1.0, muted: false },
+            ui_mixer::MixerAppView { name: "foobar2000".into(), icon: Some(app_icon([120, 120, 120])), volume: 0.3, muted: false },
+        ]
+    };
     let view = ui_mixer::MixerView {
-        device_name: "Truthear Gate (Realtek High Definition Audio)".into(),
-        is_default: false,
+        device_name: "Truthear Gate".into(),
+        is_default: true,
         device_idx: 1,
         device_count: 2,
         master_volume: 0.62,
@@ -157,11 +181,20 @@ fn main() {
     };
     // Supersampled like the real panel (redraw_mixer): render at 3x, box-downsample.
     let op = std::env::var("TBM_OP").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(1.0);
-    set_scale(3.0);
-    let (panel_hi, l) = ui_mixer::render_mixer(&view, Some(ui_mixer::Hit::AppMute(1)), Some(ui_mixer::Hit::AppTrack(0)), op);
+    // TBM_SS > 1 outputs the panel above 1x (e.g. 2.0 = 704x878) for store screenshots that
+    // display it larger than 100 %; supersample factor stays 3 so AA quality is unchanged.
+    let ss = std::env::var("TBM_SS").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(1.0);
+    let (hov, drg) = if std::env::var("TBM_ICON_DIR").is_ok() {
+        (None, None)
+    } else {
+        (Some(ui_mixer::Hit::AppMute(1)), Some(ui_mixer::Hit::AppTrack(0)))
+    };
+    set_scale(3.0 * ss);
+    let (panel_hi, l) = ui_mixer::render_mixer(&view, hov, drg, op);
     set_scale(1.0);
-    let panel = panel_hi.downsample(3);
-    let (panel_ref, _) = ui_mixer::render_mixer(&view, Some(ui_mixer::Hit::AppMute(1)), Some(ui_mixer::Hit::AppTrack(0)), op);
+    let down = std::env::var("TBM_DOWN").ok().and_then(|v| v.parse::<i32>().ok()).unwrap_or(3);
+    let panel = panel_hi.downsample(down);
+    let (panel_ref, _) = ui_mixer::render_mixer(&view, hov, drg, op);
     println!("panel_hi {}x{} panel {}x{} panel_ref {}x{}", panel_hi.w, panel_hi.h, panel.w, panel.h, panel_ref.w, panel_ref.h);
     println!("panel {}x{} height={}", panel.w, panel.h, l.height);
 
