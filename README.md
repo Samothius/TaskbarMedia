@@ -16,7 +16,7 @@ system tray. One small native exe — no installer, no .NET, no background servi
   Wave. Right-click to turn it off.
 - **Mixer panel** — click the speaker button: switch output device and set it as default, master
   volume, and per-app volume/mute for every app that is playing. **Mouse wheel over any slider**
-  nudges it, and a **panel opacity** slider lets the desktop show through the background.
+  nudges it, and a **panel opacity** slider (65–100 %) lets the desktop show through the background.
 - **Equalizer** — Bass / Mid / Treble in the same panel, applied system-wide through
   [EqualizerAPO](https://sourceforge.net/projects/equalizerapo/) if it is installed.
 - **Mouse wheel** over the volume button changes the volume of the playing app.
@@ -33,7 +33,7 @@ system tray. One small native exe — no installer, no .NET, no background servi
 Grab `TaskbarMedia.exe` from [Releases](../../releases) (or build it, below) and double-click it.
 Settings are stored in `%APPDATA%\TaskbarMedia\settings.json`.
 
-Windows 10 1809+ / Windows 11, 64-bit. The exe is ~0.9 MB and idles at ~3 MB RAM, 0 % CPU.
+Windows 10 1809+ / Windows 11, 64-bit. The exe is ~0.9 MB and idles at ~2–3 MB RAM, 0 % CPU.
 
 ## Build
 

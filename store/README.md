@@ -41,7 +41,7 @@ cd store
 
 ## In Partner Center
 
-1. **Product management → Packages** → upload `store\out\TaskbarMedia_3.7.1.0_x64.msix` and wait for
+1. **Product management → Packages** → upload `store\out\TaskbarMedia_3.7.2.0_x64.msix` and wait for
    validation (should pass; if a field is flagged, fix the manifest and bump the version).
 2. **Pricing and availability** — "Free", markets as desired, no trial/ads.
 3. **Store listing** — copy from `STORE-LISTING.md`; upload `Screenshots/01-mixer.png` (primary),

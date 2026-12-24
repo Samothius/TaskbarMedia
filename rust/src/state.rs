@@ -60,6 +60,12 @@ pub struct App {
     pub mix_layout: Option<MixerLayout>,
     pub mix_view: Option<MixerView>,
     pub mix_sig: u64,
+    /// A drag moved a slider and the panel should repaint on the next 30 fps slot.
+    pub mix_dirty: bool,
+    /// Opacity changed during a drag and still needs to be written to settings.json.
+    pub mix_save_opacity: bool,
+    /// Timestamp of the last mixer repaint (ms), used to pace drag redraws.
+    pub mix_last_ms: i64,
 
     pub menu: HWND,
     pub menu_visible: bool,
@@ -121,6 +127,9 @@ impl App {
             mix_layout: None,
             mix_view: None,
             mix_sig: 0,
+            mix_dirty: false,
+            mix_save_opacity: false,
+            mix_last_ms: 0i64,
             menu: HWND::default(),
             menu_visible: false,
             menu_rows: Vec::new(),

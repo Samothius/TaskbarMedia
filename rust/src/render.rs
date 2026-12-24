@@ -32,6 +32,8 @@ impl Col {
 // physical pixels at draw time; Canvas.w/h and Mask.pw/ph are physical (used by GDI/present
 // and hit-testing), while Mask.w/h stay logical so callers can centre text.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 static SCALE_BITS: AtomicU32 = AtomicU32::new(0x3F80_0000); // 1.0f32
@@ -145,23 +147,33 @@ impl Canvas {
         let w = (self.w / f).max(1);
         let h = (self.h / f).max(1);
         let mut px = vec![0u32; (w * h) as usize];
-        let inv = 1.0 / (f * f) as f32;
+        let n = (f * f) as u32;
+        let half = n / 2;
+        if f == 1 {
+            let n = px.len();
+            px.copy_from_slice(&self.px[..n]);
+            return Canvas { w, h, px, s: self.s };
+        }
+        let sw = self.w as usize;
         for y in 0..h {
+            let sy0 = (y * f) as usize;
             for x in 0..w {
-                let (mut a, mut r, mut g, mut b) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
-                for dy in 0..f {
-                    let sy = (y * f + dy).min(self.h - 1);
-                    for dx in 0..f {
-                        let sx = (x * f + dx).min(self.w - 1);
-                        let p = self.px[(sy * self.w + sx) as usize];
-                        a += ((p >> 24) & 0xFF) as f32;
-                        r += ((p >> 16) & 0xFF) as f32;
-                        g += ((p >> 8) & 0xFF) as f32;
-                        b += (p & 0xFF) as f32;
+                let sx0 = (x * f) as usize;
+                let (mut a, mut r, mut g, mut b) = (0u32, 0u32, 0u32, 0u32);
+                for dy in 0..f as usize {
+                    let row = (sy0 + dy).min(self.h as usize - 1) * sw;
+                    for dx in 0..f as usize {
+                        let p = self.px[row + (sx0 + dx).min(sw - 1)];
+                        a += (p >> 24) & 0xFF;
+                        r += (p >> 16) & 0xFF;
+                        g += (p >> 8) & 0xFF;
+                        b += p & 0xFF;
                     }
                 }
-                let q = |v: f32| ((v * inv).min(255.0)).round() as u32;
-                px[(y * w + x) as usize] = (q(a) << 24) | (q(r) << 16) | (q(g) << 8) | q(b);
+                px[(y * w + x) as usize] = (((a + half) / n) << 24)
+                    | (((r + half) / n) << 16)
+                    | (((g + half) / n) << 8)
+                    | ((b + half) / n);
             }
         }
         Canvas { w, h, px, s: self.s / f as f32 }
@@ -180,44 +192,180 @@ impl Canvas {
         }
     }
 
-    /// Anti-aliased rounded rectangle, 4x4 supersampling on the edge pixels only.
+    /// Fast interior span fill: float premultiplied "over" with coverage 1, source terms hoisted
+    /// out of the loop (this is the hot path for panels).
+    #[inline]
+    fn fill_span(&mut self, y: i32, xa: i32, xb: i32, sa: f32, sr: f32, sg: f32, sb: f32, inv: f32) {
+        if y < 0 || y >= self.h || xb < xa {
+            return;
+        }
+        let xa = xa.max(0);
+        let xb = xb.min(self.w - 1);
+        if xb < xa {
+            return;
+        }
+        let row = (y * self.w) as usize;
+        let px = &mut self.px[row + xa as usize..=row + xb as usize];
+        if sa >= 1.0 {
+            let v = (0xFFu32 << 24) | (col_u8(sr) << 16) | (col_u8(sg) << 8) | col_u8(sb);
+            for p in px.iter_mut() {
+                *p = v;
+            }
+            return;
+        }
+        let a255 = sa * 255.0;
+        for p in px.iter_mut() {
+            let dst = *p;
+            let da = ((dst >> 24) & 0xFF) as f32;
+            let dr = ((dst >> 16) & 0xFF) as f32;
+            let dg = ((dst >> 8) & 0xFF) as f32;
+            let db = (dst & 0xFF) as f32;
+            let r = (sr + dr * inv).min(255.0) as u32;
+            let g = (sg + dg * inv).min(255.0) as u32;
+            let b = (sb + db * inv).min(255.0) as u32;
+            let a = (a255 + da * inv).round().min(255.0) as u32;
+            *p = (a << 24) | (r << 16) | (g << 8) | b;
+        }
+    }
+
+    /// Anti-aliased rounded rectangle: analytic per-row spans for the interior, single SDF
+    /// coverage for the (at most two) edge pixels, 4x4 supersampling only in the corners.
     pub fn fill_round_rect(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, radius: f32, col: Col) {
         let s = self.s;
         let x0 = x0 * s;
         let y0 = y0 * s;
         let x1 = x1 * s;
         let y1 = y1 * s;
+        if x1 <= x0 || y1 <= y0 {
+            return;
+        }
         let radius = radius * s;
-        let cx0 = x0.floor() as i32;
+        let r = radius.min((x1 - x0) * 0.5).min((y1 - y0) * 0.5).max(0.0);
         let cy0 = y0.floor() as i32;
-        let cx1 = x1.ceil() as i32;
         let cy1 = y1.ceil() as i32;
+        let cx0 = x0.floor() as i32;
+        let cx1 = x1.ceil() as i32;
+        let sa = col.a as f32 / 255.0;
+        let inv = 1.0 - sa;
+        let sr = col.r as f32 * sa;
+        let sg = col.g as f32 * sa;
+        let sb = col.b as f32 * sa;
+        let a255 = sa * 255.0;
         for y in cy0..cy1 {
             let py = y as f32 + 0.5;
-            for x in cx0..cx1 {
-                let px = x as f32 + 0.5;
-                if px < x0 || px > x1 || py < y0 || py > y1 {
-                    continue;
-                }
-                let d = round_rect_sdf(px, py, x0, y0, x1, y1, radius);
-                if d <= 0.0 {
-                    self.blend(x, y, col, 1.0);
-                } else if d < 1.0 {
-                    // edge: 4x4 supersample
-                    let mut hits = 0.0;
-                    for sy in 0..4 {
-                        for sx in 0..4 {
-                            let qx = x as f32 + (sx as f32 + 0.5) / 4.0;
-                            let qy = y as f32 + (sy as f32 + 0.5) / 4.0;
-                            if round_rect_sdf(qx, qy, x0, y0, x1, y1, radius) <= 0.0 {
-                                hits += 1.0;
-                            }
-                        }
-                    }
-                    self.blend(x, y, col, hits / 16.0);
+            if py < y0 || py > y1 {
+                continue;
+            }
+            // Horizontal extent of this row inside the rounded shape.
+            let dy = if py < y0 + r {
+                (y0 + r) - py
+            } else if py > y1 - r {
+                py - (y1 - r)
+            } else {
+                0.0
+            };
+            let inset = if dy > 0.0 {
+                r - (r * r - dy * dy).max(0.0).sqrt()
+            } else {
+                0.0
+            };
+            let lx = x0 + inset;
+            let rx = x1 - inset;
+            if rx <= lx {
+                continue;
+            }
+            // Pixels whose centre lies at least 0.5 px inside both edges -> fully covered.
+            let fa = lx.ceil() as i32;
+            let fb = (rx - 1.0).floor() as i32;
+            if fb >= fa {
+                self.fill_span(y, fa, fb, sa, sr, sg, sb, inv);
+            }
+            // Edge pixels: at most two on each side of the full span.
+            let el0 = ((lx - 1.0).floor() as i32).max(cx0);
+            let el1 = (fa - 1).min(cx1 - 1);
+            let mut x = el0;
+            while x <= el1 {
+                self.edge_pixel(x, y, x0, y0, x1, y1, r, sa, inv, sr, sg, sb, a255);
+                x += 1;
+            }
+            let er0 = (fb + 1).max(fa).max(cx0);
+            let er1 = ((rx + 1.0).ceil() as i32).min(cx1 - 1);
+            let mut x = er0;
+            while x <= er1 {
+                self.edge_pixel(x, y, x0, y0, x1, y1, r, sa, inv, sr, sg, sb, a255);
+                x += 1;
+            }
+        }
+    }
+
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    fn edge_pixel(
+        &mut self,
+        x: i32,
+        y: i32,
+        x0: f32,
+        y0: f32,
+        x1: f32,
+        y1: f32,
+        r: f32,
+        sa: f32,
+        inv: f32,
+        sr: f32,
+        sg: f32,
+        sb: f32,
+        a255: f32,
+    ) {
+        if x < 0 || y < 0 || x >= self.w || y >= self.h {
+            return;
+        }
+        let qx = x as f32 + 0.5;
+        let qy = y as f32 + 0.5;
+        let d = round_rect_sdf(qx, qy, x0, y0, x1, y1, r);
+        if d >= 0.5 {
+            return;
+        }
+        if d <= -0.5 {
+            let dst = self.px[(y * self.w + x) as usize];
+            let da = ((dst >> 24) & 0xFF) as f32;
+            let dr = ((dst >> 16) & 0xFF) as f32;
+            let dg = ((dst >> 8) & 0xFF) as f32;
+            let db = (dst & 0xFF) as f32;
+            let rr = (sr + dr * inv).min(255.0) as u32;
+            let g = (sg + dg * inv).min(255.0) as u32;
+            let b = (sb + db * inv).min(255.0) as u32;
+            let a = (a255 + da * inv).round().min(255.0) as u32;
+            self.px[(y * self.w + x) as usize] = (a << 24) | (rr << 16) | (g << 8) | b;
+            return;
+        }
+        // Corner pixel: 4x4 supersample.
+        let mut hits = 0.0;
+        for sy in 0..4 {
+            for sx in 0..4 {
+                let ux = x as f32 + (sx as f32 + 0.5) / 4.0;
+                let uy = y as f32 + (sy as f32 + 0.5) / 4.0;
+                if round_rect_sdf(ux, uy, x0, y0, x1, y1, r) <= 0.0 {
+                    hits += 1.0;
                 }
             }
         }
+        // Coverage `c` with the same premultiplied-over math as `blend_cov`.
+        let cov = hits / 16.0;
+        if cov <= 0.0 {
+            return;
+        }
+        let csa = sa * cov;
+        let cinv = 1.0 - csa;
+        let dst = self.px[(y * self.w + x) as usize];
+        let da = ((dst >> 24) & 0xFF) as f32;
+        let dr = ((dst >> 16) & 0xFF) as f32;
+        let dg = ((dst >> 8) & 0xFF) as f32;
+        let db = (dst & 0xFF) as f32;
+        let rr = (sr * cov + dr * cinv).min(255.0) as u32;
+        let g = (sg * cov + dg * cinv).min(255.0) as u32;
+        let b = (sb * cov + db * cinv).min(255.0) as u32;
+        let a = (csa * 255.0 + da * cinv).round().min(255.0) as u32;
+        self.px[(y * self.w + x) as usize] = (a << 24) | (rr << 16) | (g << 8) | b;
     }
 
     pub fn fill_circle(&mut self, cx: f32, cy: f32, r: f32, col: Col) {
@@ -328,6 +476,11 @@ fn in_triangle(p: (f32, f32), a: (f32, f32), b: (f32, f32), c: (f32, f32)) -> bo
 }
 
 /// Signed distance (px) to a rounded rectangle: negative inside, positive outside.
+#[inline]
+fn col_u8(v: f32) -> u32 {
+    v.round().clamp(0.0, 255.0) as u32
+}
+
 pub fn round_rect_sdf(px: f32, py: f32, x0: f32, y0: f32, x1: f32, y1: f32, r: f32) -> f32 {
     let cx = (x0 + x1) * 0.5;
     let cy = (y0 + y1) * 0.5;
@@ -351,6 +504,7 @@ pub struct ImageRgba {
 
 /// 8-bit coverage mask from GDI text rasterization.
 /// `w`/`h` are logical size (for layout/centring); `pw`/`ph` are the physical data dimensions.
+#[derive(Clone)]
 pub struct Mask {
     pub w: i32,
     pub h: i32,
@@ -403,10 +557,41 @@ pub fn measure_text(text: &str, font: &str, px: f32, bold: bool) -> (i32, i32) {
 }
 
 /// Renders text into an 8-bit coverage mask (grayscale AA, no ClearType).
+thread_local! {
+    static TEXT_CACHE: RefCell<HashMap<(String, &'static str, i32, bool, u32), Mask>> =
+        RefCell::new(HashMap::new());
+}
+
+/// GDI text rasterization is ~0.3 ms per call, and a mixer panel draws ~25 strings per frame.
+/// Cache the masks (keyed by text, font, quarter-pixel size, weight and render scale).
 pub fn text_mask(text: &str, font: &str, px: f32, bold: bool) -> Mask {
     if text.is_empty() {
         return Mask { w: 0, h: 0, pw: 0, ph: 0, data: Vec::new() };
     }
+    // SAFETY: FONT_* are 'static str constants.
+    let font_key: &'static str = unsafe { std::mem::transmute::<&str, &'static str>(font) };
+    let key = (
+        text.to_string(),
+        font_key,
+        (px * 4.0).round() as i32,
+        bold,
+        scale().to_bits(),
+    );
+    if let Some(m) = TEXT_CACHE.with(|c| c.borrow().get(&key).cloned()) {
+        return m;
+    }
+    let m = text_mask_uncached(text, font, px, bold);
+    TEXT_CACHE.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.len() > 600 {
+            c.clear();
+        }
+        c.insert(key, m.clone());
+    });
+    m
+}
+
+fn text_mask_uncached(text: &str, font: &str, px: f32, bold: bool) -> Mask {
     let s = scale();
     unsafe {
         let dc = CreateCompatibleDC(None);

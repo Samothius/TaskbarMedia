@@ -20,7 +20,7 @@ Click the speaker button and a full audio mixer opens above it:
 • Bass / Mid / Treble equalizer (±12 dB) powered by EqualizerAPO if it is installed
 • Mouse wheel over the speaker icon nudges the volume of the playing app, and over any slider in
   the mixer it nudges that volume
-• Panel opacity slider (40–100 %) — tone down the mixer background, text stays sharp
+• Panel opacity slider (65–100 %) — tone down the mixer background, text stays sharp
 
 Four visualizer styles (Spectrum, Segments, Mirror, Wave) react to the actual audio mix in a
 cyan-to-pink gradient — click the visualizer to cycle between them.
@@ -56,17 +56,18 @@ playing in the foreground, so your play/pause button stays on the song.
 - Start with Windows (opt-in)
 - No telemetry, no network access, ~3 MB memory
 
-## What's new in this version (3.7.1)
-- Mixer gets a **Panel opacity** slider (40–100 %): fade the panel background so the desktop shows
+## What's new in this version (3.7.2)
+- Mixer gets a **Panel opacity** slider (65–100 %): fade the panel background so the desktop shows
   through, while text and controls stay fully opaque
 - **Mouse wheel on the mixer**: scroll over the master row or any app row to nudge that volume by
   2 % per notch; over the opacity row it changes opacity
 - **Crisper mixer**: text, sliders, separators and icons are now rendered supersampled and
   downsampled, so they are smooth instead of stair-stepped
+- **Smooth cursor**: the mixer no longer stalls the mouse while it repaints — panel frames are
+  cached and paced (a hover or slider drag now costs ~6x less than the first 3.7.1 build)
 - **Fullscreen games, handled better**: press the Windows key over a game and the pill is there; if
   you have a second monitor the pill moves to that taskbar's monitor instead of hiding; the tray
-  icon now opens the mixer with a left click and the options menu with a right click (no second
-  monitor needed any more)
+  icon now opens the mixer with a left click and the options menu with a right click
 - The pill no longer rides on top of the taskbar — it stays docked behind it while a game runs
 - The mixer stays where you clicked the tray icon (it used to follow the cursor)
 

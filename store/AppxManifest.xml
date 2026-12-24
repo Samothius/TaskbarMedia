@@ -19,7 +19,7 @@
   <Identity
       Name="Samothius.TaskbarMedia"
       Publisher="CN=Samothius"
-      Version="3.7.1.0"
+      Version="3.7.2.0"
       ProcessorArchitecture="x64" />
 
   <Properties>

@@ -189,13 +189,12 @@ fn main() {
     } else {
         (Some(ui_mixer::Hit::AppMute(1)), Some(ui_mixer::Hit::AppTrack(0)))
     };
-    set_scale(3.0 * ss);
-    let (panel_hi, l) = ui_mixer::render_mixer(&view, hov, drg, op);
+    // TBM_SS=2 → render at the 4x scale cap and downsample by 2 (gives a 704x878 panel).
+    let down = (ss.max(1.0).round() as i32).max(1);
+    set_scale((3.0 * ss).min(4.0));
+    let (panel, l) = ui_mixer::render_mixer_ss(&view, hov, drg, op, down);
     set_scale(1.0);
-    let down = std::env::var("TBM_DOWN").ok().and_then(|v| v.parse::<i32>().ok()).unwrap_or(3);
-    let panel = panel_hi.downsample(down);
-    let (panel_ref, _) = ui_mixer::render_mixer(&view, hov, drg, op);
-    println!("panel_hi {}x{} panel {}x{} panel_ref {}x{}", panel_hi.w, panel_hi.h, panel.w, panel.h, panel_ref.w, panel_ref.h);
+    println!("panel {}x{}", panel.w, panel.h);
     println!("panel {}x{} height={}", panel.w, panel.h, l.height);
 
     let view2 = ui_mixer::MixerView {

@@ -113,7 +113,29 @@ z-order fix.
   over the panel to `on_flyout_wheel`: master row → master volume, app row → that app's volume
   (2 % per notch, unmutes on raise), elsewhere → app-list scroll (unchanged). Doing it in the
   hook means it works even with "scroll inactive windows" off, since the flyout is NOACTIVATE.
-- Dev bins: `smtcprobe` (dumps every SMTC session and what the pill would pick;
+- **Cursor lag while the mixer is open = rendering on the UI thread.** `WH_MOUSE_LL` callbacks are
+  delivered to the thread that installed the hook, so a slow repaint in our wndproc stalls *system*
+  mouse input and the cursor freezes/lags. A full 3x-supersampled mixer render was ~77 ms, and it
+  ran on every hover change and every drag mousemove. Rules that fixed it (hover 77 → 14 ms, drags
+  paced at 30 ms):
+  - `Canvas::fill_round_rect` uses analytic per-row spans + hoisted float `over` terms for the
+    interior (4x4 supersample only in corners): 32 → 11 ms for a whole-panel fill at 3x. Integer
+    math made it *slower* (no auto-vectorisation) — measure, don't assume.
+  - Cache the two full-panel background fills as a supersample-downsampled canvas
+    (`ui_mixer::panel_bg`, keyed by size/scale/ss), render the content on its own transparent
+    layer, and composite at 1x (`composite`): background cost drops out of every frame.
+  - `render::text_mask` caches GDI masks (text, font, quarter-px size, weight, scale): ~0.3 ms
+    per string × ~25 strings per panel.
+  - Drags set `mix_dirty` and repaint at most every 30 ms via `drain_mix()` in the 30 fps tick;
+    `settings.save()` moved to `finish_mixer_drag` (was one file write per mousemove).
+  - `src/bin/bench.rs` measures a panel render (`cold`, `warm(opacity change)`, `warm(same)`) —
+    run it after touching any drawing code.
+- **Opacity must not be applied by two stacked alpha fills.** The outer border + inner fill both
+  drawn with `Col::argb(opacity*255, …)` composite to `1-(1-o)²` (40 % → 64 %), which made the
+  slider feel dead. Draw the panel opaque, then scale bg alpha once (the content layer stays
+  opaque on top). With true alpha the floor is **65 %** (`OP_MIN` / `OP_MIN_PCT`): below that the
+  muted labels (section headers, dB values) wash out over bright wallpapers.
+- Dev bins: `bench` (mixer render timings), `smtcprobe` (dumps every SMTC session and what the pill would pick;
   `smtcprobe --check` validates the music-app matcher) and `smtcfake` (publishes a fake SMTC
   session via `ISystemMediaTransportControlsInterop` — copy the exe to `Spotify.exe` to act as a
   music app). Verified end-to-end: video session current + `Spotify.exe` playing → pill picks

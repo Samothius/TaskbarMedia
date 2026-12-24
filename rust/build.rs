@@ -5,8 +5,8 @@ fn main() {
         .set("FileDescription", "Taskbar Media")
         .set("ProductName", "Taskbar Media")
         .set("CompanyName", "Samothius")
-        .set("FileVersion", "3.7.1.0")
-        .set("ProductVersion", "3.7.1")
+        .set("FileVersion", "3.7.2.0")
+        .set("ProductVersion", "3.7.2")
         .set("OriginalFilename", "TaskbarMedia.exe")
         .set("LegalCopyright", "Copyright (c) 2026 Samothius")
         .set_manifest_file("../app.manifest");

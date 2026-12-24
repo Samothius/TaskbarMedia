@@ -306,6 +306,7 @@ pub fn menu_action(index: usize) {
 impl App {
     /// 30 fps visualizer tick: pull loopback audio, recompute bars, blit the pill when they move.
     pub fn tick_viz(&mut self) {
+        self.drain_mix();
         if !self.viz.avail {
             // capture failed (no device yet, exotic format): retry every few seconds
             if self.viz_retry == 0 {

@@ -15,8 +15,11 @@ const EQ_LABEL_H: i32 = 22;
 const EQ_COL_H: i32 = 34;
 const BOTTOM: i32 = 8;
 const OP_ROW: i32 = 30;
-/// Lowest panel opacity the slider can reach (40 % keeps text readable on bright wallpapers).
-pub const OP_MIN: f32 = 0.40;
+/// Lowest panel opacity the slider can reach. Below ~65 % the muted labels (section headers,
+/// dB values) wash out over bright wallpapers, so that is the floor.
+pub const OP_MIN: f32 = 0.65;
+/// Same floor as a whole percent (settings store / slider clamp).
+pub const OP_MIN_PCT: i32 = 65;
 pub const MAX_APPS: usize = 9;
 
 const TRACK_H: f32 = 4.0;
@@ -267,15 +270,106 @@ fn text_right(c: &mut Canvas, text: &str, font: &str, px: f32, right: i32, cy: i
     c.draw_mask(&m, right - m.w, cy - m.h / 2, col);
 }
 
+/// Supersample factor used by the app for the mixer panel (see `redraw_mixer`).
+pub const SS: i32 = 3;
+
+thread_local! {
+    /// The two full-panel background fills are the most expensive thing the mixer draws
+    /// (~11 ms each at 3x supersampling) and only depend on size and DPI scale. Render them
+    /// once, supersample-downsample once, and cache the result; the text / sliders / hover
+    /// highlights are drawn on a transparent layer above it and composited per frame, so the
+    /// panel opacity costs two multiplies per pixel instead of a rebuild.
+    static BG_CACHE: std::cell::RefCell<Option<(u64, Canvas)>> = std::cell::RefCell::new(None);
+}
+
+fn bg_key(w: f32, h: f32, s: f32, ss: i32) -> u64 {
+    let mut k = w.to_bits() as u64;
+    k = k.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (h.to_bits() as u64);
+    k = k.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (s.to_bits() as u64);
+    k = k.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (ss as u64);
+    k
+}
+
+fn panel_bg(w: f32, h: f32, opacity: f32, ss: i32) -> Canvas {
+    let key = bg_key(w, h, scale(), ss);
+    let hit = BG_CACHE.with(|b| {
+        let b = b.borrow();
+        match b.as_ref() {
+            Some((k, c)) if *k == key => Some(c.clone()),
+            _ => None,
+        }
+    });
+    let mut c = match hit {
+        Some(c) => c,
+        None => {
+            let mut hi = Canvas::new(PANEL_W, h as i32);
+            hi.fill_round_rect(0.5, 0.5, w - 0.5, h - 0.5, 8.5, Col::argb(255, 58, 62, 66));
+            hi.fill_round_rect(1.5, 1.5, w - 1.5, h - 1.5, 7.5, Col::argb(255, 21, 22, 24));
+            let lo = hi.downsample(ss);
+            BG_CACHE.with(|b| *b.borrow_mut() = Some((key, lo.clone())));
+            lo
+        }
+    };
+    // Background only: text, bars and buttons stay opaque on top of the translucent panel.
+    let k = (255.0 * opacity.clamp(0.30, 1.0)).round() as u32;
+    if k < 255 {
+        for p in c.px.iter_mut() {
+            let a = (((*p >> 24) & 0xFF) * k + 127) / 255;
+            let r = (((*p >> 16) & 0xFF) * k + 127) / 255;
+            let g = (((*p >> 8) & 0xFF) * k + 127) / 255;
+            let b = ((*p & 0xFF) * k + 127) / 255;
+            *p = (a << 24) | (r << 16) | (g << 8) | b;
+        }
+    }
+    c
+}
+
+/// Composites the supersampled content layer over the (already downsampled) background.
+fn composite(bg: &Canvas, content: &Canvas) -> Canvas {
+    let mut out = content.clone();
+    for (i, p) in out.px.iter_mut().enumerate() {
+        let c = *p;
+        let ca = (c >> 24) & 0xFF;
+        let b = bg.px[i];
+        if ca == 255 {
+            continue;
+        }
+        let inv = 255 - ca;
+        let r = ((c >> 16) & 0xFF) + ((((b >> 16) & 0xFF) * inv + 127) / 255);
+        let g = ((c >> 8) & 0xFF) + ((((b >> 8) & 0xFF) * inv + 127) / 255);
+        let bl = (c & 0xFF) + (((b & 0xFF) * inv + 127) / 255);
+        let a = ca + ((((b >> 24) & 0xFF) * inv + 127) / 255);
+        *p = (a.min(255) << 24) | (r.min(255) << 16) | (g.min(255) << 8) | bl.min(255);
+    }
+    out
+}
+
+/// Full panel: content layer rendered (and supersample-downsampled) over the cached background.
 pub fn render_mixer(view: &MixerView, hover: Option<Hit>, drag: Option<Hit>, opacity: f32) -> (Canvas, MixerLayout) {
-    let l = mixer_layout(view);
-    let mut c = Canvas::new(PANEL_W, l.height);
+    render_mixer_ss(view, hover, drag, opacity, SS)
+}
+
+/// Same, with an explicit supersample factor (the app uses `SS`; the preview/screenshot tool
+/// renders at the 4x scale cap and downsamples by 2 to get a 2x asset).
+pub fn render_mixer_ss(
+    view: &MixerView,
+    hover: Option<Hit>,
+    drag: Option<Hit>,
+    opacity: f32,
+    ss: i32,
+) -> (Canvas, MixerLayout) {
+    let (content, l) = render_content(view, hover, drag, ss);
     let w = PANEL_W as f32;
     let h = l.height as f32;
-    // Background only: text, bars and buttons stay opaque on top of the translucent panel.
-    let a = (255.0 * opacity.clamp(0.30, 1.0)).round() as u8;
-    c.fill_round_rect(0.5, 0.5, w - 0.5, h - 0.5, 8.5, Col::argb(a, 58, 62, 66));
-    c.fill_round_rect(1.5, 1.5, w - 1.5, h - 1.5, 7.5, Col::argb(a, 21, 22, 24));
+    let bg = panel_bg(w, h, opacity, ss);
+    (composite(&bg, &content), l)
+}
+
+/// Panel content (everything except the background) drawn on a transparent canvas at the
+/// current render scale, then supersample-downsampled by `SS`.
+fn render_content(view: &MixerView, hover: Option<Hit>, drag: Option<Hit>, ss: i32) -> (Canvas, MixerLayout) {
+    let l = mixer_layout(view);
+    let mut c = Canvas::new(PANEL_W, l.height);
 
     // ---- header -------------------------------------------------------------
     draw_icon(&mut c, "mixer", PAD, 8, 14, COL_ACCENT);
@@ -437,7 +531,7 @@ pub fn render_mixer(view: &MixerView, hover: Option<Hit>, drag: Option<Hit>, opa
     let opct = format!("{}%", (view.opacity * 100.0).round() as i32);
     text_right(&mut c, &opct, FONT_UI, 11.0, PANEL_W - PAD, ocy, Col::rgb(190, 201, 205));
 
-    (c, l)
+    (c.downsample(ss), l)
 }
 
 /// Cheap state key so the panel only re-renders when something visible changed.

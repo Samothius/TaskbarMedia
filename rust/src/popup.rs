@@ -78,7 +78,7 @@ impl App {
             eq_available: self.eq.available && !self.eq.failed,
             eq: self.eq.gains(),
             scroll: self.mix_scroll,
-            opacity: self.settings.mixer_opacity.clamp(40, 100) as f32 / 100.0,
+            opacity: self.settings.mixer_opacity.clamp(crate::ui_mixer::OP_MIN_PCT, 100) as f32 / 100.0,
         }
     }
 
@@ -116,13 +116,14 @@ impl App {
     }
 
     pub fn redraw_mixer(&mut self, force: bool) {
+        let t0 = std::time::Instant::now();
         let (view, c, l) = {
             let view = self.build_view();
             let sig = view_signature(&view, self.mix_scroll);
             if !force && sig == self.mix_sig && self.mix_layout.is_some() {
                 return;
             }
-            let op = self.settings.mixer_opacity.clamp(40, 100) as f32 / 100.0;
+            let op = self.settings.mixer_opacity.clamp(crate::ui_mixer::OP_MIN_PCT, 100) as f32 / 100.0;
             // Supersample the panel 3x and box-downsample: GDI text, 1 px separators, slider
             // tracks and pixel icons come out smooth instead of stair-stepped / hinting-rough.
             const SS: i32 = 3;
@@ -157,6 +158,9 @@ impl App {
         self.mix_layout = Some(l);
         self.mix_view = Some(view);
         self.mix_sig = sig;
+        if std::env::var_os("TBM_DIAG").is_some() {
+            crate::win::diag(&format!("mix redraw {:.1} ms", t0.elapsed().as_secs_f64() * 1000.0));
+        }
     }
 
     pub fn mixer_rect(&self) -> RECT {
@@ -258,6 +262,11 @@ impl App {
             self.eq.apply();
             self.save_eq();
         }
+        if self.mix_save_opacity {
+            self.mix_save_opacity = false;
+            self.settings.save();
+        }
+        self.mix_dirty = false;
         self.redraw_mixer(true);
     }
 
@@ -293,7 +302,7 @@ impl App {
         if let Some(l) = self.mix_layout.as_ref() {
             let ocy = l.opacity_track.2;
             if (y - ocy).abs() <= 15 {
-                let pct = (self.settings.mixer_opacity as f32 + steps * 5.0).round().clamp(40.0, 100.0) as i32;
+                let pct = (self.settings.mixer_opacity as f32 + steps * 5.0).round().clamp(crate::ui_mixer::OP_MIN_PCT as f32, 100.0) as i32;
                 if pct != self.settings.mixer_opacity {
                     self.settings.mixer_opacity = pct;
                     self.settings.save();
@@ -337,18 +346,45 @@ impl App {
         }
     }
 
+    /// Drag repaint pacing: render at most every ~30 ms and let the 30 fps tick pick up the
+    /// rest. A full panel render is ~14 ms at 3x supersampling; doing that on every mouse move
+    /// keeps the UI thread (and with it the low-level mouse hook) busy, which shows up as a
+    /// laggy cursor while the mixer is open.
+    fn drag_redraw(&mut self) {
+        let now = crate::now_ms();
+        if now.saturating_sub(self.mix_last_ms) >= 30 {
+            self.mix_dirty = false;
+            self.mix_last_ms = now;
+            self.redraw_mixer(false);
+        } else {
+            self.mix_dirty = true;
+        }
+    }
+
+    /// Called from the 30 fps tick: paints a pending drag frame.
+    pub fn drain_mix(&mut self) {
+        if self.mix_dirty && self.flyout_visible {
+            let now = crate::now_ms();
+            if now.saturating_sub(self.mix_last_ms) >= 30 {
+                self.mix_dirty = false;
+                self.mix_last_ms = now;
+                self.redraw_mixer(false);
+            }
+        }
+    }
+
     fn drag_master(&mut self, x: i32) {
         let Some(t) = self.mix_layout.as_ref().map(|l| l.master_track) else { return };
         let v = slider_frac(x, t.0, t.1);
         self.mixer.set_master_volume(v);
-        self.redraw_mixer(false);
+        self.drag_redraw();
     }
 
     fn drag_app(&mut self, i: usize, x: i32) {
         let Some(t) = self.mix_layout.as_ref().map(|l| l.app_track) else { return };
         let v = slider_frac(x, t.0, t.1);
         self.mixer.set_app_volume(i, v);
-        self.redraw_mixer(false);
+        self.drag_redraw();
     }
 
     fn drag_eq(&mut self, i: usize, x: i32) {
@@ -360,7 +396,7 @@ impl App {
             db = 0.0;
         }
         self.eq.set(i, db);
-        self.redraw_mixer(false);
+        self.drag_redraw();
     }
 
     /// Opacity slider: 40 % .. 100 % of the panel background.
@@ -368,11 +404,11 @@ impl App {
         let Some(t) = self.mix_layout.as_ref().map(|l| l.opacity_track) else { return };
         let frac = slider_frac(x, t.0, t.1);
         let v = crate::ui_mixer::OP_MIN + frac * (1.0 - crate::ui_mixer::OP_MIN);
-        let pct = (v * 100.0).round().clamp(40.0, 100.0) as i32;
+        let pct = (v * 100.0).round().clamp(crate::ui_mixer::OP_MIN_PCT as f32, 100.0) as i32;
         if pct != self.settings.mixer_opacity {
             self.settings.mixer_opacity = pct;
-            self.settings.save();
-            self.redraw_mixer(false);
+            self.mix_save_opacity = true;
+            self.drag_redraw();
         }
     }
 
