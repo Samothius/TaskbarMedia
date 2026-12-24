@@ -44,7 +44,24 @@ pub fn monitors() -> Vec<(String, RECT)> {
     out
 }
 
-fn class_name(hwnd: HWND) -> String {
+/// Opt-in diagnostic trace (`TBM_DIAG=1`): appends one line per state change to
+/// `%TEMP%\tbm-diag.log`. Never active in normal runs.
+pub fn diag(line: &str) {
+    if std::env::var_os("TBM_DIAG").is_none() {
+        return;
+    }
+    use std::io::Write;
+    let path = std::env::var_os("TEMP")
+        .or_else(|| std::env::var_os("TMP"))
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("tbm-diag.log");
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "{}", line);
+    }
+}
+
+pub fn class_name(hwnd: HWND) -> String {
     let mut buf = [0u16; 128];
     let n = unsafe { GetClassNameW(hwnd, &mut buf) };
     String::from_utf16_lossy(&buf[..n.max(0) as usize])
@@ -195,6 +212,26 @@ fn shell_ui_foreground(fg: HWND, spid: u32) -> bool {
     )
 }
 
+/// The primary taskbar window (works even while Start has removed it from enumeration).
+pub fn shell_tray_hwnd() -> HWND {
+    unsafe { FindWindowW(w!("Shell_TrayWnd"), None).unwrap_or_default() }
+}
+
+/// True while the user has Start / Search / shell flyouts open (the taskbar is then in the
+/// shell's own z-order band, above every third-party topmost window).
+pub fn shell_ui_open() -> bool {
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg.0.is_null() {
+            return false;
+        }
+        let spid = shell_pid();
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(fg, Some(&mut pid));
+        pid == spid || shell_ui_foreground(fg, spid)
+    }
+}
+
 pub fn fullscreen_active(own: HWND) -> bool {
     unsafe {
         let mut own_pid = 0u32;
@@ -244,6 +281,75 @@ pub fn fullscreen_active(own: HWND) -> bool {
             }
         }
         false
+    }
+}
+
+/// One-line snapshot of everything the visibility decision depends on, for `TBM_DIAG`.
+pub fn diag_state(own: HWND, fs: bool) -> String {
+    unsafe {
+        let fg = GetForegroundWindow();
+        let mut fpid = 0u32;
+        GetWindowThreadProcessId(fg, Some(&mut fpid));
+        let mut r = RECT::default();
+        let _ = GetWindowRect(fg, &mut r);
+        let bar = FindWindowW(w!("Shell_TrayWnd"), None).unwrap_or_default();
+        let mut tb = RECT::default();
+        let _ = GetWindowRect(bar, &mut tb);
+        let mut enum_has = false;
+        unsafe extern "system" fn cb(h: HWND, lp: LPARAM) -> BOOL {
+            let hit = &mut *(lp.0 as *mut bool);
+            if class_name(h) == "Shell_TrayWnd" {
+                *hit = true;
+            }
+            BOOL(1)
+        }
+        let _ = EnumWindows(Some(cb), LPARAM(&mut enum_has as *mut bool as isize));
+        let pr = window_rect(own);
+        let cx = (pr.left + pr.right) / 2;
+        let cy = (pr.top + pr.bottom) / 2;
+        let under = GetAncestor(WindowFromPoint(POINT { x: cx, y: cy }), GA_ROOT);
+        let mut upid = 0u32;
+        GetWindowThreadProcessId(under, Some(&mut upid));
+        let prev = GetWindow(own, GW_HWNDPREV).unwrap_or_default();
+        // Walk the z-order upward from the pill: who is directly above it.
+        let mut above = Vec::new();
+        let mut h = prev;
+        for _ in 0..4 {
+            if h.0.is_null() {
+                break;
+            }
+            let mut p = 0u32;
+            GetWindowThreadProcessId(h, Some(&mut p));
+            let root = GetAncestor(h, GA_ROOT);
+            above.push(format!("{}:{}", class_name(root), process_name(p)));
+            h = GetWindow(h, GW_HWNDPREV).unwrap_or_default();
+        }
+        let own_vis = IsWindowVisible(own).as_bool();
+        format!(
+            "fs={} vis={} ownVis={} lifted={} pos={},{} fg={}:{}({}) [{},{}-{},{}] tbVis={} tbEnum={} tb=[{},{}-{},{}] under={}:{} above=[{}]",
+            fs,
+            crate::app().visible,
+            own_vis,
+            crate::app().lifted,
+            pr.left,
+            pr.top,
+            class_name(fg),
+            process_name(fpid),
+            fpid,
+            r.left,
+            r.top,
+            r.right,
+            r.bottom,
+            IsWindowVisible(bar).as_bool(),
+            enum_has,
+            tb.left,
+            tb.top,
+            tb.right,
+            tb.bottom,
+            class_name(under),
+            process_name(upid),
+            above.join(", ")
+        )
     }
 }
 
@@ -415,6 +521,7 @@ pub fn foreground_is_ours(own: HWND) -> bool {
 pub fn keep_topmost(hwnd: HWND) {
     unsafe {
         let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        let _ = SetWindowPos(hwnd, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
     }
 }
 

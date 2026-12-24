@@ -45,6 +45,7 @@ impl App {
             return;
         }
         let fs = fullscreen_active(self.hwnd);
+        self.diag_fast(fs);
         if fs != self.fullscreen {
             self.fullscreen = fs;
             if fs {
@@ -60,6 +61,66 @@ impl App {
             // Hidden without a fullscreen app in the way: the bar may just have come back
             // (game mode restore, Explorer redrawing the taskbar). Re-evaluate cheaply.
             self.sync_visibility();
+        } else {
+            self.zorder_guard();
+        }
+    }
+
+    /// Keeps the pill on top of whatever is above it: re-raises over ordinary windows, and when
+    /// the *taskbar itself* is on top (Start open: the taskbar moves into the shell's z-order
+    /// band, which no third-party window can enter), rides just above the bar instead.
+    fn zorder_guard(&mut self) {
+        let cx = self.pos.0 + self.canvas.w / 2;
+        let cy = self.pos.1 + self.canvas.h / 2;
+        let under = unsafe { GetAncestor(WindowFromPoint(POINT { x: cx, y: cy }), GA_ROOT) };
+        if under == self.hwnd {
+            if self.lifted && !shell_ui_open() {
+                self.lifted = false;
+                self.place();
+            }
+            return;
+        }
+        let bar = shell_tray_hwnd();
+        if !bar.0.is_null() && under == bar {
+            if !self.lifted {
+                self.lift_above_bar();
+            }
+            return;
+        }
+        let mut a = 0u32;
+        let mut b = 0u32;
+        unsafe {
+            GetWindowThreadProcessId(under, Some(&mut a));
+            GetWindowThreadProcessId(self.hwnd, Some(&mut b));
+        }
+        if a != b {
+            keep_topmost(self.hwnd);
+        }
+    }
+
+    /// Presents the pill directly above the taskbar strip (same x as its docked spot).
+    fn lift_above_bar(&mut self) {
+        self.lifted = true;
+        let (x, ny) = self.lifted_position();
+        if (x, ny) != self.pos {
+            self.pos = (x, ny);
+            present(self.hwnd, &self.canvas, x, ny);
+        }
+    }
+
+    /// `TBM_DIAG` trace: log a line whenever the fast tick sees a different snapshot.
+    fn diag_fast(&self, fs: bool) {
+        use std::sync::Mutex;
+        static LAST: Mutex<Option<String>> = Mutex::new(None);
+        if std::env::var_os("TBM_DIAG").is_none() {
+            return;
+        }
+        let s = diag_state(self.hwnd, fs);
+        if let Ok(mut guard) = LAST.lock() {
+            if guard.as_deref() != Some(s.as_str()) {
+                *guard = Some(s.clone());
+                diag(&format!("{} {}", crate::now_ms(), s));
+            }
         }
     }
 
@@ -86,37 +147,28 @@ impl App {
         }
         if want && !self.visible {
             self.visible = true;
+            self.lifted = false;
             let _ = unsafe { ShowWindow(self.hwnd, SW_SHOWNOACTIVATE) };
             self.redraw();
             return;
         }
         if !want && self.visible {
             self.visible = false;
+            self.lifted = false;
             let _ = unsafe { ShowWindow(self.hwnd, SW_HIDE) };
             return;
         }
         if want && self.visible {
-            // keep docked if the taskbar/tray edge moved
-            let (x, y) = self.dock_position();
-            if (x, y) != self.pos {
-                self.pos = (x, y);
-                present(self.hwnd, &self.canvas, x, y);
+            // keep docked if the taskbar/tray edge moved (unless riding above the bar)
+            if !self.lifted {
+                let (x, y) = self.dock_position();
+                if (x, y) != self.pos {
+                    self.pos = (x, y);
+                    present(self.hwnd, &self.canvas, x, y);
+                }
             }
             // z-order guard: re-raise only when something covers the pill
-            let cx = self.pos.0 + self.canvas.w / 2;
-            let cy = self.pos.1 + self.canvas.h / 2;
-            let under = unsafe { GetAncestor(WindowFromPoint(POINT { x: cx, y: cy }), GA_ROOT) };
-            if under != self.hwnd {
-                let mut a = 0u32;
-                let mut b = 0u32;
-                unsafe {
-                    GetWindowThreadProcessId(under, Some(&mut a));
-                    GetWindowThreadProcessId(self.hwnd, Some(&mut b));
-                }
-                if a != b {
-                    keep_topmost(self.hwnd);
-                }
-            }
+            self.zorder_guard();
         }
     }
 

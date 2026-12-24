@@ -61,6 +61,18 @@ z-order fix.
   way re-run `sync_visibility` until the bar is back. Measured with a synthetic topmost fullscreen
   window: hidden 78 ms after it covers the monitor, visible 59 ms after it shrinks again. Idle CPU
   still reads 0.00 % over 6 s, memory unchanged.
+- **The pill cannot sit on the taskbar while Start is open — the taskbar leaves our z-band.**
+  `TBM_DIAG` trace: with Start open over a fullscreen game, `fullscreen_active` was false and the
+  pill was shown (`ownVis=true`) yet `WindowFromPoint` at its centre returned
+  `Shell_TrayWnd:explorer`. `SetWindowPos(HWND_TOP/HWND_TOPMOST)` succeeded (no error, pill still
+  `WS_EX_TOPMOST`) and still lost: from Windows 8 on, the taskbar/Start menu live in the shell
+  z-order band `ZBID_IMMERSIVE_MOGO`, above the whole desktop band (normal + topmost). Only
+  explorer (or a DLL injected into it / UIAccess) can set that band — no Store app can.
+  Fix: when the pill's docked spot is covered by `Shell_TrayWnd`, it rides **just above the bar**
+  (`lifted` state, `lifted_position()` = docked x, `bar.top − h − 4 px`) and drops back onto the
+  bar once the foreground is no longer shell UI. Checked every 90 ms tick; measured 97 ms from
+  Start opening to the pill lifting. The lift is honoured by `place()` so redraws/visualizer
+  frames stay above the bar while Start is open.
 - **Pressing Win over a fullscreen game still hid the pill.** The Start-menu fix above covered
   the "no taskbar" half, but the fullscreen rule has a second half: the taskbar-buried probe
   (`WindowFromPoint` on the bar) still saw the *game* at the taskbar points while Start was in the
