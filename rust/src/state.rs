@@ -145,7 +145,7 @@ impl App {
         let target = if a.media.has_session { a.media.app_name() } else { String::new() };
         a.audio.set_target(&target);
         // High-DPI: draw everything at the taskbar's monitor scale (logical layout -> physical).
-        a.dpi_scale = dpi_scale_for_taskbar(a.pick_bar(None).as_ref());
+        a.dpi_scale = dpi_scale_for_taskbar(a.active_bar().as_ref());
         set_scale(a.dpi_scale);
         a
     }
@@ -203,20 +203,25 @@ impl App {
         present(self.hwnd, &self.canvas, x, y);
     }
 
-    /// Same x as the docked spot, sitting just above the taskbar strip.
+    /// Same x as the docked spot, sitting flush on the edge of the taskbar strip facing the
+    /// desktop (rides above the bar while the shell's own z-band keeps the bar on top).
     pub fn lifted_position(&self) -> (i32, i32) {
         let (x, y) = self.dock_position();
-        match self.pick_bar(None) {
+        match self.active_bar() {
             Some(b) => {
-                let gap = (4.0 * self.dpi_scale).round() as i32;
-                (x, (b.bar.top - self.canvas.h - gap).max(b.monitor.top + 2))
+                let horizontal = b.bar.right - b.bar.left >= b.bar.bottom - b.bar.top;
+                if horizontal {
+                    (x, (b.bar.top - self.canvas.h).max(b.monitor.top))
+                } else {
+                    ((b.bar.left - self.canvas.w).max(b.monitor.left), y)
+                }
             }
             None => (x, y),
         }
     }
 
     pub fn dock_position(&self) -> (i32, i32) {
-        let Some(bar) = self.pick_bar(None) else { return self.pos };
+        let Some(bar) = self.active_bar() else { return self.pos };
         let tb = bar.bar;
         let tray = bar.tray;
         let w = self.canvas.w;
@@ -237,6 +242,25 @@ impl App {
             let left = tb.left + (tb.right - tb.left - w) / 2;
             (left, top)
         }
+    }
+
+    /// The taskbar on another monitor when a fullscreen app is filling the pill's monitor, so
+    /// the pill stays reachable on the second screen instead of disappearing. Only used while
+    /// fullscreen; the user's chosen monitor is never overwritten.
+    pub fn alt_bar(&self) -> Option<Taskbar> {
+        let cov = covered_monitor(self.hwnd)?;
+        taskbars()
+            .into_iter()
+            .find(|b| b.monitor.left != cov.left || b.monitor.top != cov.top || b.monitor.right != cov.right || b.monitor.bottom != cov.bottom)
+    }
+
+    /// The taskbar the pill docks to right now: normally the user's chosen monitor; while a
+    /// fullscreen app covers it, another monitor's taskbar if there is one (else `None`, hide).
+    pub fn active_bar(&self) -> Option<Taskbar> {
+        if self.fullscreen {
+            return self.alt_bar();
+        }
+        self.pick_bar(None)
     }
 
     pub fn pick_bar(&self, cursor: Option<POINT>) -> Option<Taskbar> {

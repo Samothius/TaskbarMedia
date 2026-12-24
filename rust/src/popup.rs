@@ -118,17 +118,21 @@ impl App {
             return;
         }
         let (c, l) = render_mixer(&view, self.mix_hover, self.mix_drag);
-        let mon = self
-            .pick_bar(None)
+        // Anchor: over the pill when it is on screen, else over the tray icon the user clicked.
+        let cpos = cursor_pos();
+        let bar = if self.visible { self.active_bar() } else { self.pick_bar(Some(cpos)).or_else(|| self.active_bar()) };
+        let mon = bar
+            .as_ref()
             .map(|b| b.monitor)
-            .unwrap_or(RECT { left: 0, top: 0, right: 1920, bottom: 1080 });
-        // Centre the panel over the pill (c.w/c.h are physical pixels).
-        let center = self.pos.0 + self.canvas.w / 2;
+            .or_else(|| monitors().into_iter().next().map(|(_, r)| r))
+            .unwrap_or(RECT { left: 0, top: 0, right: 0, bottom: 0 });
+        let bar_top = bar.as_ref().map(|b| b.bar.top).unwrap_or(mon.bottom);
+        let center = if self.visible { self.pos.0 + self.canvas.w / 2 } else { cpos.x };
         let x = (center - c.w / 2).clamp(mon.left + 4, (mon.right - c.w - 4).max(mon.left + 4));
         let gap = (8.0 * c.s).round() as i32;
-        let mut y = self.pos.1 - c.h - gap;
+        let mut y = bar_top - c.h - gap;
         if y < mon.top + 4 {
-            y = self.pos.1 + self.canvas.h + gap;
+            y = bar_top + gap;
         }
         self.flyout_pos = (x, y);
         self.flyout_size = (c.w, c.h);
@@ -297,7 +301,7 @@ impl App {
     // ---- menu --------------------------------------------------------------
 
     pub fn show_menu_at_cursor(&mut self) {
-        if self.menu.0.is_null() || self.fullscreen {
+        if self.menu.0.is_null() {
             return;
         }
         self.hide_flyout_only();
@@ -311,12 +315,14 @@ impl App {
         let p = cursor_pos();
         let (c, layout) = render_menu(&self.menu_rows, -1);
         self.menu_spans = layout.rows;
-        let mon = self
-            .pick_bar(Some(p))
+        let bar = self.pick_bar(Some(p));
+        let mon = bar
+            .as_ref()
             .map(|b| b.monitor)
-            .unwrap_or(RECT { left: 0, top: 0, right: 2560, bottom: 1080 });
+            .or_else(|| monitors().into_iter().next().map(|(_, r)| r))
+            .unwrap_or(RECT { left: 0, top: 0, right: 0, bottom: 0 });
         let x = (p.x - 60).clamp(mon.left + 4, (mon.right - c.w - 4).max(mon.left + 4));
-        let bar_top = self.pick_bar(Some(p)).map(|b| b.bar.top).unwrap_or(mon.bottom);
+        let bar_top = bar.as_ref().map(|b| b.bar.top).unwrap_or(mon.bottom);
         let gap = (8.0 * c.s).round() as i32;
         let y = (bar_top - c.h - gap).max(mon.top + 4);
         self.menu_pos = (x, y);

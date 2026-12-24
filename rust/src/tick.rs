@@ -20,7 +20,7 @@ impl App {
         if !self.dragging {
             // The pill may have been dragged to a monitor with another scaling factor. When no
             // taskbar is resolvable (target taskbar hidden mid-transition) keep the current scale.
-            if let Some(bar) = self.pick_bar(None) {
+            if let Some(bar) = self.active_bar() {
                 let want = dpi_scale_for_taskbar(Some(&bar));
                 if (want - self.dpi_scale).abs() > 0.01 {
                     self.dpi_scale = want;
@@ -30,7 +30,7 @@ impl App {
                 }
             }
         }
-        if self.fullscreen || self.dragging {
+        if self.dragging {
             return;
         }
         self.sync_visibility();
@@ -125,14 +125,18 @@ impl App {
     }
 
     /// Shows/hides the pill based on fullscreen, auto-hide taskbar, idle and the menu toggle.
+    /// While a fullscreen app fills one monitor the pill moves to another monitor's taskbar if
+    /// there is one; without a second monitor it hides and the tray icon is the way in.
     pub fn sync_visibility(&mut self) {
-        let mut want = !self.fullscreen && !self.suppressed && !self.idle_hidden;
+        let mut want = (!self.fullscreen || self.alt_bar().is_some())
+            && !self.suppressed
+            && !self.idle_hidden;
         if want {
             // No dockable taskbar right now (ours is hidden mid-transition, e.g. while a
             // fullscreen app restores the desktop): stay hidden instead of flashing up on
             // another monitor's taskbar. pick_bar never substitutes a secondary taskbar.
             let collapsed = auto_hide() && {
-                match self.pick_bar(None) {
+                match self.active_bar() {
                     Some(b) => {
                         let w = b.bar.right - b.bar.left;
                         let h = b.bar.bottom - b.bar.top;
@@ -141,7 +145,7 @@ impl App {
                     None => false,
                 }
             };
-            if collapsed || self.pick_bar(None).is_none() {
+            if collapsed || self.active_bar().is_none() {
                 want = false;
             }
         }

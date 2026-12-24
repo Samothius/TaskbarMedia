@@ -212,6 +212,33 @@ fn shell_ui_foreground(fg: HWND, spid: u32) -> bool {
     )
 }
 
+/// The monitor a fullscreen window is filling right now, if any (the foreground window or the
+/// one burying the taskbar). Used to move the pill to another monitor's taskbar instead of
+/// hiding it.
+pub fn covered_monitor(own: HWND) -> Option<RECT> {
+    unsafe {
+        let mut own_pid = 0u32;
+        GetWindowThreadProcessId(own, Some(&mut own_pid));
+        let spid = shell_pid();
+        let fg = GetForegroundWindow();
+        if fg.0.is_null() || fg == own || shell_ui_foreground(fg, spid) {
+            return None;
+        }
+        let mut fg_pid = 0u32;
+        GetWindowThreadProcessId(fg, Some(&mut fg_pid));
+        if fg_pid == own_pid || fg_pid == spid {
+            return None;
+        }
+        let root = GetAncestor(fg, GA_ROOT);
+        if !covers_monitor(root) {
+            return None;
+        }
+        let mon = MonitorFromWindow(root, MONITOR_DEFAULTTONEAREST);
+        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        GetMonitorInfoW(mon, &mut mi).as_bool().then_some(mi.rcMonitor)
+    }
+}
+
 /// The primary taskbar window (works even while Start has removed it from enumeration).
 pub fn shell_tray_hwnd() -> HWND {
     unsafe { FindWindowW(w!("Shell_TrayWnd"), None).unwrap_or_default() }

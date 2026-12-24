@@ -61,6 +61,14 @@ z-order fix.
   way re-run `sync_visibility` until the bar is back. Measured with a synthetic topmost fullscreen
   window: hidden 78 ms after it covers the monitor, visible 59 ms after it shrinks again. Idle CPU
   still reads 0.00 % over 6 s, memory unchanged.
+- **Second monitor fallback + tray-only mode.** While a fullscreen app fills the pill's monitor,
+  `active_bar()` returns `alt_bar()`: the taskbar on another monitor (the one not covered by the
+  fullscreen window, found via `covered_monitor()`), so the pill stays reachable on the second
+  screen. With no second monitor `alt_bar()` is `None`, the pill hides, and the tray icon is the
+  way in: left click = volume mixer flyout, right click = context menu (previously both opened
+  the menu). The mixer anchors over the tray cursor when the pill is hidden. The user's chosen
+  monitor setting is never overwritten by the fallback. All `pick_bar(None)` docking lookups were
+  switched to `active_bar()`; `lifted_position()` sits flush on the bar edge (no fixed gap).
 - **The pill cannot sit on the taskbar while Start is open — the taskbar leaves our z-band.**
   `TBM_DIAG` trace: with Start open over a fullscreen game, `fullscreen_active` was false and the
   pill was shown (`ownVis=true`) yet `WindowFromPoint` at its centre returned

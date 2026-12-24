@@ -106,7 +106,7 @@ impl App {
 
     fn do_drag(&mut self) {
         let p = cursor_pos();
-        let Some(docked) = self.pick_bar(None) else { return };
+        let Some(docked) = self.active_bar() else { return };
         // Re-docking to another monitor requires the pointer to be on that monitor's taskbar
         // strip. Crossing a display on the way (or a flick that ends anywhere on the other
         // screen) must never move the pill to the other taskbar.
@@ -198,10 +198,11 @@ impl App {
         }
     }
 
-    /// Triggered by the media control messages coming from the tray icon.
+    /// Tray icon clicks: left button = volume mixer flyout, right button = context menu.
     pub fn on_tray(&mut self, mouse_msg: u32) {
         match mouse_msg {
-            WM_LBUTTONUP | WM_RBUTTONUP | WM_LBUTTONDBLCLK => {
+            WM_LBUTTONUP | WM_LBUTTONDBLCLK => self.toggle_flyout(),
+            WM_RBUTTONUP => {
                 if self.popup_active() {
                     self.hide_popups();
                 } else {
