@@ -61,6 +61,16 @@ z-order fix.
   way re-run `sync_visibility` until the bar is back. Measured with a synthetic topmost fullscreen
   window: hidden 78 ms after it covers the monitor, visible 59 ms after it shrinks again. Idle CPU
   still reads 0.00 % over 6 s, memory unchanged.
+- **Pressing Win over a fullscreen game still hid the pill.** The Start-menu fix above covered
+  the "no taskbar" half, but the fullscreen rule has a second half: the taskbar-buried probe
+  (`WindowFromPoint` on the bar) still saw the *game* at the taskbar points while Start was in the
+  foreground, so `fullscreen_active` stayed true and the pill never came back. Foreground during
+  Start/Search is `Windows.UI.Core.CoreWindow` owned by `SearchApp` / `StartMenuExperienceHost`
+  (not explorer's pid), rect only 48,400–832,1040 on a 2560 px screen. Rule: when the foreground
+  window belongs to shell UI the user summoned (Start, Search, ShellExperienceHost, sihost,
+  TextInputHost …), `fullscreen_active` returns false immediately — the fullscreen rule stands
+  down and the pill docks on the taskbar; it hides again ~90 ms after Start closes and the game
+  regains focus (“shell_ui_foreground” in `win.rs`).
 - Dev bins: `smtcprobe` (dumps every SMTC session and what the pill would pick;
   `smtcprobe --check` validates the music-app matcher) and `smtcfake` (publishes a fake SMTC
   session via `ISystemMediaTransportControlsInterop` — copy the exe to `Spotify.exe` to act as a

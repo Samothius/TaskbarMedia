@@ -170,6 +170,31 @@ fn covers_monitor(hwnd: HWND) -> bool {
     }
 }
 
+/// Shell UI the user summoned on purpose: Start, Search, Task View, Action Center, the input
+/// flyouts. They own no fullscreen app — pressing Win over a fullscreen game puts one of these
+/// in the foreground while the game still fills the monitor behind it, so the fullscreen rule
+/// must stand down and let the pill dock on the taskbar (which is where the user is looking).
+fn shell_ui_foreground(fg: HWND, spid: u32) -> bool {
+    let mut pid = 0u32;
+    unsafe {
+        GetWindowThreadProcessId(fg, Some(&mut pid));
+    }
+    if pid == 0 || pid == spid {
+        return true;
+    }
+    matches!(
+        process_name(pid).as_str(),
+        "startmenuexperiencehost"
+            | "searchapp"
+            | "searchhost"
+            | "searchui"
+            | "shellexperiencehost"
+            | "sihost"
+            | "textinputhost"
+            | "lockapp"
+    )
+}
+
 pub fn fullscreen_active(own: HWND) -> bool {
     unsafe {
         let mut own_pid = 0u32;
@@ -177,6 +202,9 @@ pub fn fullscreen_active(own: HWND) -> bool {
         let spid = shell_pid();
 
         let fg = GetForegroundWindow();
+        if !fg.0.is_null() && fg != own && shell_ui_foreground(fg, spid) {
+            return false;
+        }
         if !fg.0.is_null() && fg != own {
             let mut fg_pid = 0u32;
             GetWindowThreadProcessId(fg, Some(&mut fg_pid));
