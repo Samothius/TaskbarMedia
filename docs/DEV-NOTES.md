@@ -95,6 +95,22 @@ z-order fix.
   TextInputHost …), `fullscreen_active` returns false immediately — the fullscreen rule stands
   down and the pill docks on the taskbar; it hides again ~90 ms after Start closes and the game
   regains focus (“shell_ui_foreground” in `win.rs`).
+- **Mixer panel quality: 3x supersample + box-downsample.** The panel was drawn at 1x logical
+  pixels (the pill monitor is 100 % DPI), so GDI grayscale-AA text at 9–12 px, 1 px separators,
+  4 px slider tracks and 13–16 px pixel icons looked stair-stepped. `redraw_mixer` now renders at
+  `scale * 3` (so `Canvas::new`, text masks in `text_mask` and icons all scale automatically),
+  restores the real scale, then `Canvas::downsample(3)` box-averages premultiplied pixels back to
+  physical size. Costs nothing at runtime: the mixer re-renders only on state change (signature
+  cache), and the 3x canvas is ~1 MB.
+- **Mixer opacity (background only).** `MixerOpacity` setting (percent, default 100) cycles from
+  the context menu row "Mixer opacity: N%" through 100 → 90 → 80 → 70. Only the two panel
+  background fills get `Col::argb(a, …)`; text, sliders, hover highlights and icons stay opaque,
+  so the panel lets the desktop show through without becoming hard to read. The menu row indices
+  after "Prefer music apps" shifted by one (Start with Windows 6, Reset 8, Hide 9, Exit 11).
+- **Mixer wheel volume.** While the mixer is open the low-level mouse hook routes wheel notches
+  over the panel to `on_flyout_wheel`: master row → master volume, app row → that app's volume
+  (2 % per notch, unmutes on raise), elsewhere → app-list scroll (unchanged). Doing it in the
+  hook means it works even with "scroll inactive windows" off, since the flyout is NOACTIVATE.
 - Dev bins: `smtcprobe` (dumps every SMTC session and what the pill would pick;
   `smtcprobe --check` validates the music-app matcher) and `smtcfake` (publishes a fake SMTC
   session via `ISystemMediaTransportControlsInterop` — copy the exe to `Spotify.exe` to act as a
